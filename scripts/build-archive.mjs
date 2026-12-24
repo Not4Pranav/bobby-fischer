@@ -409,17 +409,23 @@ async function main() {
 
   // --- PGN Mentor career collection -------------------------------------
   let zipPgns = [];
+  const pgnSourcePath = path.join(ROOT, 'sources', 'pgnmentor', 'Fischer.pgn');
   try {
-    const zip = unzipSync(new Uint8Array(await readFile(ZIP_PATH)));
-    zipPgns = Object.entries(zip)
-      .filter(([name]) => name.toLowerCase().endsWith('.pgn'))
-      .map(([name, bytes]) => ({ name, text: new TextDecoder().decode(bytes).replace(/^\uFEFF/, '') }));
-  } catch (error) {
-    skipped.push({
-      source: 'pgnmentor',
-      index: 0,
-      reason: `could not read sources/pgnmentor/Fischer.zip (${error instanceof Error ? error.message : String(error)})`,
-    });
+    const text = await readFile(pgnSourcePath, 'utf8');
+    zipPgns = [{ name: 'Fischer.pgn', text: text.replace(/^\uFEFF/, '') }];
+  } catch {
+    try {
+      const zip = unzipSync(new Uint8Array(await readFile(ZIP_PATH)));
+      zipPgns = Object.entries(zip)
+        .filter(([name]) => name.toLowerCase().endsWith('.pgn'))
+        .map(([name, bytes]) => ({ name, text: new TextDecoder().decode(bytes).replace(/^\uFEFF/, '') }));
+    } catch (error) {
+      skipped.push({
+        source: 'pgnmentor',
+        index: 0,
+        reason: `could not read sources/pgnmentor/Fischer.pgn or Fischer.zip (${error instanceof Error ? error.message : String(error)})`,
+      });
+    }
   }
 
   for (const file of zipPgns) {

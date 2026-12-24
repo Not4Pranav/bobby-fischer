@@ -29,7 +29,7 @@ npm run verify          # build:archive -> validate:data -> typecheck -> vitest
 
 ## The career archive pipeline
 
-- Source file: `sources/pgnmentor/Fischer.zip` (PGN Mentor's Fischer collection, 827 games). It is committed in `sources/`.
+- Source file: `sources/pgnmentor/Fischer.pgn`, the PGN Mentor Fischer collection (827 games) extracted from PGN Mentor's `Fischer.zip` with `scripts/unpack-source.mjs` (the preview publisher rejects `.zip` files). `scripts/build-archive.mjs` still reads a `Fischer.zip` if no `.pgn` is present.
 - `scripts/build-archive.mjs` (runs as `build:archive`, before `next build` and before `verify`) unzips the PGNs, replays every game through chessops, normalises names, dates, events and results, drops and reports invalid, duplicate or incomplete records (never patching them), and cross-checks every move sequence against the curated sets (My 60 Memorable Games, Byrne–Fischer 1956, Palma 1970, the 1971 Candidates matches, the 1972 World Championship and the 1992 rematch).
 - Output, written to `public/data/archive/` (gitignored, regenerated on every build):
   - `games-index.json` — one entry per game with provenance, source sets and outcome.
