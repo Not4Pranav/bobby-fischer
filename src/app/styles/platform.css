@@ -673,6 +673,22 @@
   margin: 12px 0;
 }
 
+@media (pointer: coarse) {
+  .filter-button,
+  .control-button,
+  .lesson-step-dot,
+  .search-button,
+  .menu-button,
+  .site-nav .nav-link {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .lesson-step-dot {
+    width: 44px;
+    height: 44px;
+  }
+}
+
 /* --- Shared small utilities for new pages --- */
 .menu-list-more {
   margin-top: 8px;

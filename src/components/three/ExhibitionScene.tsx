@@ -139,7 +139,7 @@ function BoardOnPlinth({ fen }: { fen: string }) {
 
 function CameraRig({ activeStop }: { activeStop: number }) {
   const camera = useThree((state) => state.camera);
-  const controls = useThree((state) => state.controls) as
+  const controls = useThree((state) => state.controls) as unknown as
     | { target: THREE.Vector3; update: () => void }
     | null;
   const reducedMotion = usePrefersReducedMotion();

@@ -1,145 +1,115 @@
 # Bobby Fischer — The Mind Behind the 64 Squares
 
-An interactive editorial chess archive built as a static Next.js site. The central object is one real rules-driven chessboard: the same state powers 3D replay, study variations, free play, puzzles, Chess960 and the accessible 2D board.
+An interactive editorial chess archive: the career record on a real rules-driven board, the 1972 World Championship as a sourced documentary player, a curated documents vault, study tools, an exhibition room and a small server for grounded questions about the archive.
 
 ## Run locally
 
 ```bash
 npm install
+npm run build:archive   # generates public/data/archive from sources/pgnmentor/Fischer.zip and the curated sets
 npm run dev
 ```
 
-Open `http://localhost:3000`.
+Open `http://localhost:3000`. `npm run dev` does not run the prebuild, so run `build:archive` once (or after changing data) before opening the dynamic pages such as `/games/g/[slug]` or `/events/[eventId]`.
 
-For a static site:
-
-```bash
-npm run build
-```
-
-The build writes the finished site to `out/`. It does **not** run the data validator, so a data warning cannot stop the site from building. The full check is a separate script:
+For the production build:
 
 ```bash
-npm run verify
+npm run build           # prebuild -> archive + corpus bundle; next build (static export to out/); postbuild -> icons + sw.js
+npm start               # node server.mjs on 0.0.0.0:$PORT (default 8080)
 ```
 
-`verify` runs `validate:data` (replays every shipped PGN through chessops, checks the corpus totals and target annotations, verifies all 960 Chess960 arrangements and castling paths, the 30-game 1992 rematch and the 23 Palma 1970 games), then `typecheck` and the Vitest suite (`tests/`). Run it locally before a release. Data validation is still runnable on its own with `npm run validate:data`. A GitHub Actions workflow (`.github/workflows/verify.yml`) runs `npm run verify` and `npm run build` on push once the repository is on GitHub.
+The full check is separate and never blocks the build:
 
-`npm run build` also runs a `prebuild` step (`scripts/build-corpus-bundle.mjs`) that merges the game JSON files and PGN collections into `public/data/corpus-bundle.json`, so opening the corpus, opening explorer or search costs one request instead of dozens. If the bundle is missing the loaders fall back to individual fetches.
+```bash
+npm run verify          # build:archive -> validate:data -> typecheck -> vitest
+```
 
-Fonts are self-hosted from `src/app/fonts/` with `next/font/local`; the build makes no network request to Google Fonts. The serif, sans and mono faces are licensed under the SIL Open Font License (licence texts are alongside the files).
+`validate:data` replays every shipped PGN through chessops, checks the corpus totals and annotations, verifies all 960 Chess960 positions, the 30-game 1992 rematch, the 23 Palma 1970 games and the generated archive files (index, events, stats, ask index, curated set counts, provenance). The Vitest suite covers rules, openings, Chess960, data, the archive generator output, guess-the-move selection and spaced-review scheduling. GitHub Actions runs `npm run verify`, `npm run build` and, on pushes to `main`, Lighthouse CI against the built export with accessibility/SEO ≥ 95 and performance ≥ 80 budgets.
 
-No environment variables, server, database or accounts are required. Your board preferences and puzzle progress are kept in local storage.
+## The career archive pipeline
 
-## Stack
+- Source file: `sources/pgnmentor/Fischer.zip` (PGN Mentor's Fischer collection, 827 games). It is committed in `sources/`.
+- `scripts/build-archive.mjs` (runs as `build:archive`, before `next build` and before `verify`) unzips the PGNs, replays every game through chessops, normalises names, dates, events and results, drops and reports invalid, duplicate or incomplete records (never patching them), and cross-checks every move sequence against the curated sets (My 60 Memorable Games, Byrne–Fischer 1956, Palma 1970, the 1971 Candidates matches, the 1972 World Championship and the 1992 rematch).
+- Output, written to `public/data/archive/` (gitignored, regenerated on every build):
+  - `games-index.json` — one entry per game with provenance, source sets and outcome.
+  - `events.json` and `events/<id>.json` — event summaries and the full games (SAN moves) for each event.
+  - `stats.json` — official and unofficial totals, years, colours, opponents, openings, first moves.
+  - `openings.json` — first 20 plies of every official game for the opening explorer.
+  - `search-index.json` and `ask-index.json` — retrieval data for search and Ask the archive.
+  - `manifest.json` — counts of included/curated/multi-source/curated-only records and every dropped PGN with its reason.
+- Provenance labels: **cross-checked** (multi-source: PGN Mentor + a curated source), **single source** (PGN Mentor only) and **curated source** (curated set only, or not present in the PGN Mentor file). The 126-game curated corpus is a provenance filter inside the full archive, not a separate database.
+- A failure in the archive step logs a warning and leaves the curated 126-game corpus working; it never takes the build down.
 
-- Next.js 16 App Router, React 19, TypeScript
-- Three.js, React Three Fiber, Drei
-- GSAP for the opening/camera choreography
-- Framer Motion for UI transitions
-- chessops for standard chess, Chess960 castling, legal moves, FEN, SAN and PGN
-- Stockfish 16 single-threaded WebAssembly, loaded only on request
+## The server and API keys
 
-`chessops` is used instead of `chess.js` because Chess960 castling is central to the site and needs to be handled by the same rules engine as standard chess. There is one rule implementation, not two.
+The repository is a server app: a top-level `Dockerfile` builds the static export into `out/` and `server.mjs` serves it on `0.0.0.0:$PORT` (default 8080), with gzip, cache headers, the 404 page and two JSON endpoints:
 
-## How the experience is put together
+- `GET /api/config` — runtime public config: site URL, Sentry DSN, GoatCounter code, whether Ask is enabled.
+- `POST /api/ask` — Ask the archive. Body `{"question": "…"}` (3–500 characters). Retrieval is BM25 over `out/data/archive/ask-index.json` (games, events, documents, timeline exhibits, annotations and the career summary); the top six passages are sent to Anthropic's Claude (`claude-opus-5-5`, adaptive thinking, low effort, max 1500 output tokens, server-side refusal fallback) with a system prompt that requires answers only from the passages, bracketed citations `[n]`, and an explicit "not enough evidence" answer otherwise. Per-IP rate limit: 12 questions per 10 minutes.
 
-- `/` — one-time cinematic opening, then the chapter index, featured `17...Be6` position from the Game of the Century and a guided tour entry.
-- `/biography` — sourced life timeline; each year opens a dedicated exhibit.
-- `/games` — feature ledger; `/games/collection` — the 60-game PGN transcription; `/games/corpus` — all 126 verified records with filters and a labelled 1992 rematch postscript; `/games/palma-1970` — Fischer’s 23 games at the 1970 Interzonal; `/games/rematch-1992` — all 30 games of the unofficial rematch.
-- `/games/[slug]` — the Game of the Century and 1971 Candidates matches.
-- `/world-championship` — the 1972 match: six documentary chapters, sourced narratives for all 21 entries, match chronology, running-score chart and interactive game timeline.
-- `/laboratory` — eight experiments, six puzzles with hints and local progress, and a workbench for opening any PGN or FEN locally.
-- `/openings` — opening tree computed from the included corpus.
-- `/chess960` — all 960 Scharnagl positions and local two-player play.
-- `/archives` — rights-cleared photographs and a scoresheet photograph, grouped into collections with full provenance, plus the typeset 1956 score transcription.
-- `/legacy` — comparisons, controversies, the 1992 postscript, sources, method and third-party licences.
-- `/record` — wins, draws, losses and opening choices by year, computed from the verified corpus.
-- Search (header button, `/` or Cmd/Ctrl+K) covers games, chapters, 1972 entries, exhibits, archive plates and laboratory items. Positions can be linked with `?ply=`, and matches with `?round=`; the workspace has a “Copy link” action.
-- `/sitemap.xml` and `/robots.txt` are generated at build; the social card is generated by `opengraph-image.tsx`.
+API keys are entered in the app (never committed, never seen by the agent) and reach the server as environment variables:
 
-The site origin used by metadata, sitemap, robots and structured data lives in one place, `src/lib/site.ts` (`SITE_URL`). Set `NEXT_PUBLIC_SITE_URL` when the final domain is known; until then it uses a placeholder on the FreeMilk domain.
+- `ANTHROPIC_API_KEY` — for Ask the archive. Create it at https://console.anthropic.com → API Keys. Without it, `/api/ask` returns a friendly `missing_key` message and the `/ask` page explains how to switch it on.
+- `SENTRY_DSN` — optional error monitoring (`@sentry/browser`, initialised only when configured, sample rate 0.1). Create a browser project at https://sentry.io and copy its DSN.
+- `GOATCOUNTER_CODE` — optional cookieless analytics (GoatCounter loader, initialised only when configured). Create a free account at https://www.goatcounter.com and use the site code from your dashboard address.
 
-### Board and move states
+`NEXT_PUBLIC_SITE_URL` sets the canonical origin used by metadata, sitemap, robots and structured data (fallback `https://bobby-fischer.freemilk.app`).
 
-`src/features/chess/useMoveTree.ts` holds an immutable move tree. The root and mainline come from the verified game record; a user move adds a branch at the current node instead of rewriting the score. Reset returns to the starting position for that page (a featured start ply in the opening, the target ply in a challenge). The 2D and 3D boards both render from the derived FEN, so undo, redo, reset and navigation cannot drift apart.
+## Routes
 
-Replay is read-only in the sense that it does not rewrite the historical record, but making a legal move creates an explicit variation. Stockfish is kept out of the historical tree: engine lines live in a separate labelled dock. Each engine line can be previewed on the 2D and 3D boards (arrow plus a step-through PV bar) without touching the record; the dock also shows an evaluation bar. The workspace accepts SAN or UCI moves in a study field, keyboard shortcuts (←/→, Home/End), copy FEN/PGN/link actions, a captured-pieces tray and drag-and-drop on both boards.
+- `/` — opening (first visit only), chapter index, featured Game of the Century position and guided tour.
+- `/biography` — sourced timeline, biography film and thirteen exhibits; `/biography/[milestone]`.
+- `/games` — the career ledger with year, opponent, colour, result, source and text filters; `/games/collection`, `/games/corpus` (the curated 126), `/games/palma-1970`, `/games/rematch-1992`, and featured matches at `/games/[slug]`.
+- `/games/g/[slug]` — a static page for every game in the archive: server-rendered score, provenance, citation, JSON-LD and the hydrated board. `/games/game-of-the-century` also carries the notes-driven film.
+- `/events` and `/events/[eventId]` — every event, with its games, Fischer's score, board browser, round-by-round record and checked crosstable where one exists (Palma 1970).
+- `/world-championship` — the 1972 film (GSAP ScrollTrigger documentary player with board positions), the running-score chart, the game timeline and sources. Spanish edition: `/es/world-championship`; Spanish home: `/es`.
+- `/documents` — verified transcriptions and sourced record notes (UNSCR 757 excerpt, the 1975 title record, the 1992 sanctions record note, the typeset 1956 score). Print/save-as-PDF styles included; catalogue PDF at `/catalogue/bobby-fischer-archive.pdf`.
+- `/masterclass` — four courses assembled from laboratory experiments, puzzles and verified archive positions, with progress and spaced review stored in the browser.
+- `/train` — Guess the Move over every official archive game, with a deterministic daily position, hints, Stockfish review and a spaced review queue for missed positions.
+- `/ask` — Ask the archive with citation cards. Requires the server and `ANTHROPIC_API_KEY`.
+- `/atlas` — schematic venue map, FIDE rating record 1967–1975 from OlimpBase (peak 2785, July 1972) and a timeline into exhibits and documents.
+- `/exhibition` — one interpretive 3D room (plaster, oak, light rig), six credited plates, the plinth with the 3D board at the final position of Game 6, 1972 and six camera stops.
+- `/laboratory`, `/openings`, `/chess960`, `/archives`, `/legacy`, `/record`, `/styleguide`, `/share` (PWA share target into the workbench), `/offline`.
+- Search (header button, `/` or Cmd/Ctrl+K) covers chapters, 1972 entries, biography exhibits, plates, laboratory items, openings, and every archive game, event and document.
 
-### 3D and materials
+## Design system
 
-The board is original procedural geometry: an inlaid walnut frame with a brass rule over deterministic 512px albedo, roughness and bump map sets; no stock board art is required. The pieces are the MIT-licensed Staunton STL models from [clarkerubber/Staunton-Pieces](https://github.com/clarkerubber/Staunton-Pieces) (Copyright (c) 2014 clarkerubber; licence and credits in `public/models/staunton/`), normalised at load to board-square heights and given wrapped wood-grain UVs so the existing boxwood/ebony material presets apply. If an STL cannot be fetched, a simple fallback shape holds its square. Lighting is a warm key spot with soft shadows, a cool fill, a warm rim and a Lightformer studio environment under ACES filmic tone mapping; contact shadows ground the plinth and there is no post-processing stack. The six models (about 6.5 MB) are fetched only when the 3D board enters view.
+Styles are split into readable modules under `src/app/styles/`: `tokens.css` (palette, motion tokens, the light reading-room theme used by the Index menu and document cards, reduced-motion rules), `platform.css` (archive, events, ask, documents, film player, masterclass, trainer, exhibition, atlas, styleguide) and `print.css`. The original recovered stylesheet remains in `src/app/globals.css` with its class names and palette preserved. `/styleguide` documents the tokens and components.
 
-The 2D board uses Chess.com's “Neo” piece PNGs, copied at the user's request and credited to Chess.com (`public/pieces/chesscom/`). They are not a CC0 set like the archive photographs; replace them before redistributing the project commercially.
+## Gameplay board and study tools
 
-Only one WebGL context is mounted at a time. The intro canvas disposes before the board canvas. Every 3D stage shows the board alone — plinth, inlaid frame, floor and Staunton pieces — with no room geometry around it; the room names (the Chess Room, the Tournament Hall, the Fischer Archive, Reykjavik 1972) are interpretive frames carried by the copy, and the SPACE camera is an additional angle over the board. The intro is first-visit only, skippable, respects `prefers-reduced-motion`, and leaves sound off until a user gesture permits it. The 2D board is always available as a toggle and is the fallback when WebGL is unavailable.
+`src/features/chess/useMoveTree.ts` holds an immutable move tree: the mainline comes from the verified record and user moves add labelled variations. The 2D board uses grid/row/gridcell semantics with a text alternative and full keyboard navigation; the 3D stage shows the board alone in every environment (plinth, inlaid frame, floor and Staunton pieces). Stockfish 16 (single-threaded WASM) loads only on request and lives in its own dock; engine lines are previewed with arrows and a step-through PV bar without touching the record. Controls include SAN/UCI entry, keyboard shortcuts, copy FEN/PGN/link, captured trays and drag-and-drop.
 
-### Performance
+## PWA, offline and performance
 
-Three.js, the board scenes and Stockfish are dynamically loaded only on routes that use them. The 3D board mounts only when its container is near the viewport (IntersectionObserver), and a CSS loading state holds the space until the board and its six STL piece models are ready. The engine is not fetched until analysis is requested. The engine is a single-threaded build so the site does not require `COOP`/`COEP` headers. Rendering is paused when the tab is hidden where applicable. The device pixel ratio is capped at 1.75, geometry and materials are disposed on unmount, surface maps are cached per theme, and images are lazy-loaded. Mobile layouts use a wider camera FOV and responsive framing with the same rules state.
+- `public/manifest.webmanifest` with standalone display, maskable icon entry and a GET share target to `/share/`; icons are generated at postbuild (`out/icons/icon-192.png`, `icon-512.png`, `icon-maskable-512.png`).
+- `scripts/postbuild-sw.mjs` writes `out/sw.js`: versioned precache of the shell, network-first navigation with `/offline/` fallback, cache-first hashed assets, stale-while-revalidate for archive JSON.
+- 3D scenes and Stockfish are dynamically imported; the exhibition pauses when offscreen; reduced motion is respected throughout. Lighthouse CI budgets live in `lighthouserc.json`.
 
 ## Historical method and corrections
 
-Scores are facts and were cross-checked against published sources. All shipped games are parsed and played through chessops when loaded; a game cannot display an illegal move.
+Scores are facts and were cross-checked against published sources. Every shipped game is parsed and replayed through chessops when built or loaded; a game cannot display an illegal move.
 
-Corrections made where the public brief or common shorthand was loose:
-
-- The 1956 Game of the Century is **Donald Byrne vs Bobby Fischer**, not Fischer vs Byrne. Fischer had Black and won.
-- The Game of the Century was played on **17 October 1956**, in the third Lessing J. Rosenwald Trophy Tournament at the Marshall Chess Club, New York.
-- The 1949 milestone is when Fischer **learned the game**, not when he “gained attention”.
-- The two 1958 achievements — U.S. Champion and grandmaster — are grouped in one exhibit.
-- The 1971 “famous games” are treated as **complete Candidates matches**: Taimanov 6–0, Larsen 6–0, Petrosian 6½–2½.
+- The 1956 Game of the Century is **Donald Byrne vs Bobby Fischer** (Fischer had Black), played **17 October 1956** at the Marshall Chess Club.
+- The 1949 milestone is when Fischer **learned the game**.
+- The 1971 “famous games” are complete Candidates matches: Taimanov 6–0, Larsen 6–0, Petrosian 6½–2½.
 - The 1972 match has **21 entries**: 20 with moves and Game 2 as a forfeit by Fischer, awarded to Spassky.
-- The 1975 title passed by default when Fischer did not defend; FIDE declared Karpov champion.
-- The 1992 match is labelled an **unofficial rematch**, played under UN sanctions.
-- Chess960 uses Scharnagl numbering **0–959**; the traditional position is **518**. Fischer announced his randomized-chess proposal in Buenos Aires in 1996; FIDE later codified it as Chess960.
+- The 1975 title passed by default when Fischer did not defend; FIDE named Karpov champion on 3 April 1975.
+- The 1992 rematch is labelled **unofficial**, played while UN sanctions were in force, and excluded from career totals.
+- Chess960 uses Scharnagl numbering **0–959**; the traditional position is **518**.
 
-Annotations are original editorial work and are displayed with one of three labels:
+Annotations are labelled **Documented**, **Interpretation** or **Engine**. The archive does not claim to know Fischer's private thoughts, and it does not generate archival photographs or fictional documents.
 
-- **Documented** — a move or fact in the score or a cited record.
-- **Interpretation** — this archive’s historical reading.
-- **Engine** — live Stockfish output at a stated depth.
+## Licences, credits and sources
 
-The archive does not claim to know Fischer’s private thoughts. Where no documented explanation is known, the page can say so. It does not generate archival photographs or fictional documents.
+- Photographs: rights-cleared, with creator, date, licence and source in `public/archive/CREDITS.md` and on `/archives`.
+- 3D pieces: MIT-licensed Staunton models from clarkerubber/Staunton-Pieces (`public/models/staunton/`).
+- 2D pieces: Chess.com “Neo” set, credited in `public/pieces/chesscom/`.
+- Engine: Stockfish 16 (GPL-3.0-or-later, `public/engine/COPYING.txt`).
+- Fonts: Newsreader and IBM Plex, SIL Open Font License (`src/app/fonts/`).
+- Scores: PGN Mentor Fischer collection; chess.rodeo library; ChessPGN transcription of *My 60 Memorable Games*; OlimpBase (Palma 1970 scores, crosstable and rating history); Mark Weeks archive (1992 rematch).
+- Documents: United Nations Security Council Resolution 757 (1992); Wikipedia records for the 1975 title and the 1992 match.
+- Catalogue: `public/catalogue/bobby-fischer-archive.pdf`, generated from the site content.
 
-## Corpus and scope
-
-The current verified corpus contains:
-
-- 60 games from *My 60 Memorable Games*, read from the ChessPGN transcription.
-- 21 games from the 1972 World Championship (including the forfeit).
-- 6 games from the 1971 Taimanov Candidates quarter-final.
-- 6 games from the 1971 Larsen Candidates semi-final.
-- 9 games from the 1971 Petrosian Candidates final.
-- 23 games from the 1970 Palma de Mallorca Interzonal (from the OlimpBase PGN), including the round-23 forfeit against Panno.
-- Donald Byrne vs Bobby Fischer, 1956, from chess.rodeo.
-
-Opening frequencies, rivalry records and corpus notes are computed over these included games and say so. The `/games/corpus` page browses all 126 verified records with filters and opens any of them in the shared board. This is a curated archive, not an all-time database. The 1992 rematch (30 games from the Mark Weeks archive, cross-checked against chess.rodeo’s 30-game listing) is replayed in `/games/rematch-1992` and kept outside the 126-game corpus, labelled unofficial.
-
-## Sources
-
-- [chess.rodeo library: Robert James Fischer](https://chess.rodeo/library/players/fischer)
-- [chess.rodeo: Fischer vs Spassky, 1972](https://chess.rodeo/library/pairs/fischer-vs-spassky?from=1972&to=1972)
-- [chess.rodeo: Fischer vs Taimanov, 1971](https://chess.rodeo/library/pairs/fischer-vs-taimanov?from=1971&to=1971)
-- [chess.rodeo: Fischer vs Larsen, 1971](https://chess.rodeo/library/pairs/fischer-vs-larsen?from=1971&to=1971)
-- [chess.rodeo: Fischer vs Petrosian, 1971](https://chess.rodeo/library/pairs/fischer-vs-petrosian?from=1971&to=1971)
-- [chess.rodeo: Byrne vs Fischer, 1956](https://chess.rodeo/library/games/byrne-fischer-new-york-rosenwald-1956)
-- [365Chess: World Championship 28th, 1972](https://www.365chess.com/tournaments/World_Championship_28th_1972)
-- [OlimpBase: Interzonal, Palma de Mallorca 1970](https://olimpbase.org/ind-wcc/wc1972-iz.html)
-- [Mark Weeks: 1992 Fischer–Spassky match](https://www.mark-weeks.com/aboutcom/pal4/z92irfbs/blz92iix.htm)
-- [ChessPGN: My 60 Memorable Games transcription](https://github.com/brianerdelyi/ChessPGN)
-- [Wikipedia: Bobby Fischer](https://en.wikipedia.org/wiki/Bobby_Fischer)
-- [Wikipedia: World Chess Championship 1972](https://en.wikipedia.org/wiki/World_Chess_Championship_1972)
-- [Wikipedia: Game of the Century](https://en.wikipedia.org/wiki/Game_of_the_Century_(chess))
-- [Wikipedia: Fischer–Spassky (1992 match)](https://en.wikipedia.org/wiki/Fischer%E2%80%93Spassky_(1992_match))
-- [FIDE: Guidelines II — Chess960 Rules](https://handbook.fide.com/chapter/GuidelinesII)
-- [chessops](https://github.com/niklasf/chessops)
-- [Stockfish source](https://github.com/official-stockfish/Stockfish)
-
-Engine build: Stockfish 16 from `stockfish@16.0.0` (`stockfish-nnue-16-single.js` and `.wasm`). Stockfish is GPL-3.0-or-later; the licence is included at `public/engine/COPYING.txt`.
-
-Archive images and exact credits are in `public/archive/CREDITS.md`. The 3D piece models and their MIT licence are in `public/models/staunton/`; the Chess.com 2D piece note is in `public/pieces/chesscom/README.md`.
-
-## Not affiliated
-
-This is an independent editorial project. It is not affiliated with FIDE, the Fischer estate, chess.rodeo or the publishers of the books cited. Book commentary is not reproduced; only game moves and short factual citations are used.
+This is an independent editorial project, not affiliated with FIDE, the Fischer estate, chess.rodeo or the publishers of the books cited. Book commentary is not reproduced; only game moves and short factual citations are used.

@@ -169,13 +169,15 @@ export default function DocumentaryScroller({ steps, label, intro, locale = 'en'
           start: 'top 62%',
           end: 'bottom 38%',
           onEnter: (entries) => {
-            const first = entries[0]?.trigger;
-            const index = stepRefs.current.findIndex((element) => element === first);
+            const first: unknown = entries[0];
+            const trigger = first instanceof Element ? first : (first as { trigger?: Element } | undefined)?.trigger;
+            const index = stepRefs.current.findIndex((element) => element === trigger);
             if (index >= 0) setActive(index);
           },
           onEnterBack: (entries) => {
-            const last = entries[entries.length - 1]?.trigger;
-            const index = stepRefs.current.findIndex((element) => element === last);
+            const last: unknown = entries[entries.length - 1];
+            const trigger = last instanceof Element ? last : (last as { trigger?: Element } | undefined)?.trigger;
+            const index = stepRefs.current.findIndex((element) => element === trigger);
             if (index >= 0) setActive(index);
           },
         });
