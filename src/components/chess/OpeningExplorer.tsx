@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { OPENING_FAMILIES, openingFamilyById } from '@/data/openings';
-import { loadFullCorpus } from '@/features/chess/loadGames';
+import { loadArchiveOpeningGames } from '@/features/archive/loadArchive';
 import {
   buildOpeningTree,
   corpusOpeningNote,
@@ -22,12 +22,40 @@ export default function OpeningExplorer() {
 
   useEffect(() => {
     let cancelled = false;
-    loadFullCorpus()
-      .then((loaded) => {
-        if (!cancelled) setGames(loaded);
+    loadArchiveOpeningGames()
+      .then((entries) => {
+        if (cancelled) return;
+        const mapped: ReplayGame[] = entries.map((entry) => ({
+          id: entry.slug,
+          title: entry.title,
+          white: entry.white,
+          black: entry.black,
+          result: entry.result,
+          resultText: '',
+          event: '',
+          site: '',
+          date: '',
+          eco: '',
+          opening: '',
+          initialFen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+          moves: entry.moves.map((san) => ({
+            san,
+            uci: '',
+            from: null,
+            to: null,
+            displayTo: null,
+            capture: false,
+            lastMove: null,
+          })),
+          pgn: '',
+          sourceName: '',
+          sourceUrl: entry.sourceUrl,
+        }));
+        if (mapped.length > 0) setGames(mapped);
+        else setError('The opening index is empty.');
       })
       .catch((reason: unknown) => {
-        if (!cancelled) setError(reason instanceof Error ? reason.message : 'The corpus could not be loaded.');
+        if (!cancelled) setError(reason instanceof Error ? reason.message : 'The archive index could not be loaded.');
       });
     return () => {
       cancelled = true;
@@ -62,7 +90,7 @@ export default function OpeningExplorer() {
   if (error) {
     return (
       <div className="error-state" role="alert">
-        {error} The verified corpus is not yet loaded, so no frequency is shown rather than inventing a tree.
+        {error} The opening index is not yet loaded, so no frequency is shown rather than inventing a tree.
       </div>
     );
   }
@@ -70,7 +98,7 @@ export default function OpeningExplorer() {
   if (!games || !trees || !tree || !node) {
     return (
       <div className="center-state" role="status">
-        Building the opening tree from the verified corpus
+        Building the opening tree from the career archive
       </div>
     );
   }
@@ -98,7 +126,7 @@ export default function OpeningExplorer() {
 
       <div className="opening-layout">
         <div>
-          <p className="eyebrow">Line in the archive corpus</p>
+          <p className="eyebrow">Line in the career archive</p>
           <div className="opening-path" aria-live="polite">
             {node.path.length === 0 ? (
               <span>Root position</span>
@@ -204,7 +232,7 @@ export default function OpeningExplorer() {
                   <li key={game.id}>
                     <Link
                       className="opening-move"
-                      href={`/games/corpus#game=${encodeURIComponent(game.id)}`}
+                      href={`/games/g/${encodeURIComponent(game.id)}`}
                       style={{ gridTemplateColumns: '1fr 90px' }}
                     >
                       <span className="san" style={{ fontFamily: 'var(--font-body)', fontSize: 13 }}>
@@ -218,8 +246,8 @@ export default function OpeningExplorer() {
             )}
             {node.games.length > 6 ? (
               <p className="footnote" style={{ marginTop: 12 }}>
-                Showing the first six of {node.games.length} games in this line. The archive is curated, not an
-                exhaustive database.
+                Showing the first six of {node.games.length} games in this line. The frequencies are computed from the
+                official games in the career archive, not an all-time database.
               </p>
             ) : null}
           </div>

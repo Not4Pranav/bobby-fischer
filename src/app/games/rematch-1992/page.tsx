@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import MatchBrowser from '@/components/chess/MatchBrowser';
+import DocumentaryScroller from '@/components/site/DocumentaryScroller';
 import { REMATCH_1992 } from '@/data/rematch1992';
+import { filmRematch1992 } from '@/lib/films';
 
 export const metadata = {
   title: 'The 1992 rematch',
@@ -9,6 +11,7 @@ export const metadata = {
 };
 
 export default function Rematch1992Page() {
+  const film = filmRematch1992();
   return (
     <div className="page-shell">
       <p className="eyebrow">
@@ -32,6 +35,25 @@ export default function Rematch1992Page() {
           </p>
         </div>
       </section>
+
+      {film.length > 0 ? (
+        <section className="section" id="film">
+          <div className="section-head">
+            <div>
+              <p className="eyebrow">The match in one scroll</p>
+              <h2 className="section-title">How the score moved.</h2>
+            </div>
+            <p className="section-copy">
+              Six checkpoints in the 30-game match, derived from the archived results, each shown with the final
+              position of that round. The rematch is unofficial and outside career totals.
+            </p>
+          </div>
+          <DocumentaryScroller steps={film} label="The 1992 film" />
+          <p className="source-line" style={{ marginTop: 16 }}>
+            <Link href="/documents#sanctions-1992-record">Documents: the 1992 sanctions record note</Link>
+          </p>
+        </section>
+      ) : null}
 
       <section className="section">
         <div className="section-head">

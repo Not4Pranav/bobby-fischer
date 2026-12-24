@@ -2,7 +2,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import GamePageClient from '@/components/chess/GamePageClient';
+import DocumentaryScroller from '@/components/site/DocumentaryScroller';
 import { FEATURED_GAMES, GAME_ROUTE_SLUGS, featuredGameBySlug } from '@/data/catalog';
+import { filmGameOfTheCentury } from '@/lib/films';
 
 export const dynamicParams = false;
 
@@ -24,6 +26,7 @@ export default async function GamePage({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const game = featuredGameBySlug(slug);
   if (!game) notFound();
+  const film = slug === 'game-of-the-century' ? filmGameOfTheCentury() : [];
 
   return (
     <div className="page-shell">
@@ -64,6 +67,22 @@ export default async function GamePage({ params }: { params: Promise<{ slug: str
       <section className="section">
         <GamePageClient slug={slug} />
       </section>
+
+      {film.length > 0 ? (
+        <section className="section" id="film">
+          <div className="section-head">
+            <div>
+              <p className="eyebrow">The game as a film</p>
+              <h2 className="section-title">Seventeen moves, read in order.</h2>
+            </div>
+            <p className="section-copy">
+              Each step is a verified annotation of the 1956 score with the position recomputed from the moves. The
+              labels mark what is documented and what is this archive’s interpretation.
+            </p>
+          </div>
+          <DocumentaryScroller steps={film} label="The Game of the Century film" />
+        </section>
+      ) : null}
 
       <p className="source-line">
         <span>

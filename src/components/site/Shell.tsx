@@ -24,6 +24,17 @@ const NAV = [
   { href: '/record', label: 'Record' },
 ];
 
+const MORE_NAV = [
+  { href: '/events', label: 'Events' },
+  { href: '/documents', label: 'Documents' },
+  { href: '/masterclass', label: 'Masterclass' },
+  { href: '/train', label: 'Guess the Move' },
+  { href: '/ask', label: 'Ask the archive' },
+  { href: '/atlas', label: 'Atlas' },
+  { href: '/exhibition', label: 'Exhibition' },
+  { href: '/styleguide', label: 'Styleguide' },
+];
+
 function isActive(pathname: string, href: string): boolean {
   if (href === '/') return pathname === '/';
   return pathname === href || pathname.startsWith(`${href}/`);
@@ -34,6 +45,7 @@ export function SiteHeader() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [lightRoom, setLightRoom] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -52,6 +64,29 @@ export function SiteHeader() {
   useEffect(() => {
     setOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem('fischer-theme') === 'light') {
+        document.documentElement.dataset.theme = 'light';
+        setLightRoom(true);
+      }
+    } catch {
+      // A blocked localStorage must not stop the page.
+    }
+  }, []);
+
+  const toggleLightRoom = () => {
+    const next = !lightRoom;
+    setLightRoom(next);
+    if (next) document.documentElement.dataset.theme = 'light';
+    else delete document.documentElement.dataset.theme;
+    try {
+      window.localStorage.setItem('fischer-theme', next ? 'light' : 'dark');
+    } catch {
+      // Ignore storage failures.
+    }
+  };
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -194,6 +229,9 @@ export function SiteHeader() {
               >
                 Start the guided tour
               </button>
+              <button type="button" className="menu-close" onClick={toggleLightRoom} aria-pressed={lightRoom}>
+                {lightRoom ? 'Use the dark archive' : 'Light reading room'}
+              </button>
             </div>
             <ul className="menu-list">
               {NAV.map((item, index) => (
@@ -204,6 +242,23 @@ export function SiteHeader() {
                     aria-current={isActive(pathname, item.href) ? 'page' : undefined}
                   >
                     <span className="menu-index">{String(index + 1).padStart(2, '0')}</span>
+                    <span>{item.label}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <p className="eyebrow menu-more-heading" style={{ marginTop: 24 }}>
+              More sections
+            </p>
+            <ul className="menu-list menu-list-more">
+              {MORE_NAV.map((item, index) => (
+                <li key={item.href} className="menu-item">
+                  <Link
+                    href={item.href}
+                    onClick={() => setOpen(false)}
+                    aria-current={isActive(pathname, item.href) ? 'page' : undefined}
+                  >
+                    <span className="menu-index">{String(NAV.length + index + 1).padStart(2, '0')}</span>
                     <span>{item.label}</span>
                   </Link>
                 </li>
@@ -228,7 +283,8 @@ export function SiteFooter() {
         <p className="footer-note">
           An independent editorial archive, not affiliated with FIDE or Fischer’s estate. Historical claims carry
           sources; engine output is labelled separately. <Link href="/legacy#sources">Sources and method</Link>.{' '}
-          <a href="/?intro=1">Replay opening</a>.
+          <Link href="/documents">Documents</Link>. <Link href="/catalogue/bobby-fischer-archive.pdf">Exhibition catalogue (PDF)</Link>.{' '}
+          <Link href="/es/">Edición en español</Link>. <a href="/?intro=1">Replay opening</a>.
         </p>
       </div>
     </footer>

@@ -902,7 +902,10 @@ async function main() {
   }
   const gamesByCuratedKey = new Map();
   for (const game of games) {
-    if (game.curatedKey) gamesByCuratedKey.set(game.curatedKey, game);
+    if (!game.curatedKey) continue;
+    gamesByCuratedKey.set(game.curatedKey, game);
+    const matchKey = game.curatedKey.match(/^(taimanov|larsen|petrosian)-1971:(\d+)$/);
+    if (matchKey) gamesByCuratedKey.set(`1971:${matchKey[1]}:${matchKey[2]}`, game);
   }
   for (const [key, notes] of Object.entries(gameNotes)) {
     const game = gamesByCuratedKey.get(key);

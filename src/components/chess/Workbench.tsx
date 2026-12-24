@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { INITIAL_FEN, fenFromPosition, parsePgnCollection, positionFromFen, resultLabel } from '@/features/chess/rules';
 import { readLocal, writeLocal } from '@/features/chess/storage';
 import type { ReplayGame } from '@/features/chess/types';
@@ -68,30 +68,49 @@ function gameFromFen(raw: string): ReplayGame | null {
   }
 }
 
-export default function Workbench() {
-  const [mode, setMode] = useState<Mode>('pgn');
-  const [text, setText] = useState('');
+export interface WorkbenchProps {
+  initialText?: string;
+  initialMode?: Mode;
+  autoLoad?: boolean;
+}
+
+export default function Workbench({ initialText, initialMode, autoLoad = false }: WorkbenchProps) {
+  const [mode, setMode] = useState<Mode>(initialMode ?? 'pgn');
+  const [text, setText] = useState(initialText ?? '');
   const [games, setGames] = useState<ReplayGame[] | null>(null);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [loadedAt, setLoadedAt] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const sharedApplied = useRef(false);
 
   useEffect(() => {
+    if (initialText !== undefined) return;
     const stored = readLocal<WorkbenchStored | null>(WORKBENCH_KEY, null);
     if (stored && (stored.mode === 'pgn' || stored.mode === 'fen') && typeof stored.text === 'string') {
       setMode(stored.mode);
       setText(stored.text);
     }
-  }, []);
+  }, [initialText]);
 
-  const load = () => {
-    const value = text.trim();
+  useEffect(() => {
+    if (initialText === undefined || sharedApplied.current) return;
+    sharedApplied.current = true;
+    setMode(initialMode ?? 'pgn');
+    setText(initialText);
+    if (autoLoad && initialText.trim().length > 0) {
+      loadWith(initialMode ?? 'pgn', initialText);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoLoad, initialMode, initialText]);
+
+  const loadWith = (nextMode: Mode, nextText: string) => {
+    const value = nextText.trim();
     setError(null);
     if (!value) {
-      setError(mode === 'pgn' ? 'Paste a PGN to load a game.' : 'Paste a FEN to load a position.');
+      setError(nextMode === 'pgn' ? 'Paste a PGN to load a game.' : 'Paste a FEN to load a position.');
       return;
     }
-    if (mode === 'pgn') {
+    if (nextMode === 'pgn') {
       let parsed: ReplayGame[] = [];
       try {
         parsed = gameFromPgn(value);
@@ -113,8 +132,12 @@ export default function Workbench() {
       setGames([game]);
       setSelectedIndex(0);
     }
-    writeLocal<WorkbenchStored>(WORKBENCH_KEY, { mode, text: value });
+    writeLocal<WorkbenchStored>(WORKBENCH_KEY, { mode: nextMode, text: value });
     setLoadedAt((value) => value + 1);
+  };
+
+  const load = () => {
+    loadWith(mode, text);
   };
 
   const selected = games && games[selectedIndex] ? games[selectedIndex] : null;

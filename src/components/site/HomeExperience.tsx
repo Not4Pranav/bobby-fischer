@@ -23,8 +23,14 @@ const CHAPTERS = [
   {
     href: '/games',
     label: 'Games',
-    title: 'The verified scores',
-    description: 'Replay the Game of the Century and the complete 1971 Candidates matches on a real rules-driven board.',
+    title: 'The career archive',
+    description: 'Every verified Fischer game in the career collection and the curated sets, filterable by year, opponent, result and source.',
+  },
+  {
+    href: '/events',
+    label: 'Events',
+    title: 'Every event, in order',
+    description: 'Tournaments and matches grouped by decade, each with its games, score and checked crosstable where one exists.',
   },
   {
     href: '/world-championship',
@@ -36,7 +42,31 @@ const CHAPTERS = [
     href: '/laboratory',
     label: 'Chess Laboratory',
     title: 'Inside the move',
-    description: 'Eight documented positions for testing the recorded choices against your own and against Stockfish’s alternatives.',
+    description: 'Documented positions for testing the recorded choices against your own and against Stockfish’s alternatives.',
+  },
+  {
+    href: '/masterclass',
+    label: 'Masterclass',
+    title: 'Four courses, one record',
+    description: 'Sourced lessons drawn from the laboratory and the archive, with progress and spaced review kept on your device.',
+  },
+  {
+    href: '/train',
+    label: 'Guess the Move',
+    title: 'Find the move that was played',
+    description: 'A random position from every official game, a Stockfish review, a daily position and a review queue for misses.',
+  },
+  {
+    href: '/ask',
+    label: 'Ask the archive',
+    title: 'A question, answered from the record',
+    description: 'Answers grounded only in archive passages, each tied to numbered citations you can open.',
+  },
+  {
+    href: '/documents',
+    label: 'Documents',
+    title: 'The documents behind the record',
+    description: 'Verified transcriptions and sourced record notes: Resolution 757, the 1975 title, the 1992 sanctions note and the 1956 score.',
   },
   {
     href: '/openings',
@@ -66,7 +96,19 @@ const CHAPTERS = [
     href: '/record',
     label: 'Record',
     title: 'The record, year by year',
-    description: 'Wins, draws, losses and opening choices computed from the verified corpus, honestly labelled.',
+    description: 'Wins, draws, losses, opponents and opening choices computed from the official games in the career archive.',
+  },
+  {
+    href: '/atlas',
+    label: 'Atlas',
+    title: 'Where the record happened',
+    description: 'A schematic map of venues, the FIDE rating record of 1967–1975 and a timeline into exhibits and documents.',
+  },
+  {
+    href: '/exhibition',
+    label: 'Exhibition',
+    title: 'The archive as a room',
+    description: 'One interpretive room with six credited plates and the 3D board set to the final position of Game 6, 1972.',
   },
 ];
 
@@ -145,7 +187,8 @@ export default function HomeExperience() {
             their sources; Stockfish output sits in its own labelled panel.
           </p>
           <p>
-            The archive is a curated corpus, not an all-time database. Where the record is disputed, the page says so.
+            The archive combines the PGN Mentor career collection with the curated sets. Where the record is disputed or
+            incomplete, the page says so; nothing is filled in from guesswork.
           </p>
           <p>
             <button
@@ -215,7 +258,7 @@ export default function HomeExperience() {
       <section className="section">
         <div className="section-head">
           <div>
-            <p className="eyebrow">Contents / ten chapters</p>
+            <p className="eyebrow">Contents / {CHAPTERS.length} chapters</p>
             <h2 className="section-title">Enter the archive through a specific door.</h2>
           </div>
           <p className="section-copy">

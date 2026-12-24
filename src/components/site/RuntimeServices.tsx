@@ -48,7 +48,6 @@ export default function RuntimeServices() {
           Sentry.init({
             dsn: config.sentryDsn,
             tracesSampleRate: 0.1,
-            sendDefaultPii: false,
             environment: window.location.hostname.endsWith('freemilk.app') ? 'freemilk' : 'production',
           });
         } catch {
@@ -75,7 +74,7 @@ export default function RuntimeServices() {
     if (firstPath.current) {
       firstPath.current = false;
     } else if (window.goatcounter?.count) {
-      window.goatcounter.count({ path: `${window.location.pathname}${window.location.search}`.replace(/[#?].*$/, (match) => (match.startsWith('?') ? match : '')) });
+      window.goatcounter.count({ path: `${window.location.pathname}${window.location.search}` });
     }
     loadConfig().then((config) => {
       if (config?.sentryDsn && window.__sentryInitialised) {

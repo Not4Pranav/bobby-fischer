@@ -1,0 +1,72 @@
+/* Design tokens: palette, type, motion and the light reading-room theme. */
+:root {
+  --motion-fast: 160ms;
+  --motion-base: 280ms;
+  --motion-slow: 520ms;
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --focus-ring: 2px solid var(--gold);
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --reading-width: 72ch;
+}
+
+html[data-theme='light'] {
+  color-scheme: light;
+  --ink: #f4f0e6;
+  --ink-soft: #ece6d8;
+  --graphite: #e3dccc;
+  --graphite-2: #d8d0be;
+  --line: #c9bfa9;
+  --line-strong: #ab9f86;
+  --ivory: #1a1814;
+  --ivory-soft: #2c2923;
+  --silver: #5a554b;
+  --gold: #7a5b1d;
+  --gold-soft: #9c7c3e;
+  --walnut: #6b4a34;
+  --danger: #a13d2f;
+  --green: #3f6b3a;
+}
+
+html[data-theme='light'] body {
+  background: var(--ink);
+  color: var(--ivory);
+}
+
+html[data-theme='light'] .site-header,
+html[data-theme='light'] .site-footer,
+html[data-theme='light'] .panel,
+html[data-theme='light'] .search-dialog,
+html[data-theme='light'] .menu-overlay {
+  background-color: var(--ink);
+}
+
+html[data-theme='light'] .board2d-wrap {
+  background: var(--ink-soft);
+}
+
+html[data-theme='light'] .tour-bar {
+  background: #f4f0e6f2;
+}
+
+::selection {
+  background: var(--gold);
+  color: var(--ink);
+}
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

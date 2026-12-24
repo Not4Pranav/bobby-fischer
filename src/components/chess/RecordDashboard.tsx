@@ -1,158 +1,100 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
-import { CORPUS_SIZE } from '@/data/catalog';
-import { loadFullCorpus, sideOfFischer } from '@/features/chess/loadGames';
-import type { ReplayGame } from '@/features/chess/types';
-
-type Outcome = 'win' | 'draw' | 'loss' | 'unknown';
-
-interface YearRow {
-  year: number | null;
-  games: number;
-  wins: number;
-  draws: number;
-  losses: number;
-  plies: number;
-}
-
-function yearOf(game: ReplayGame): number | null {
-  const match = `${game.date} ${game.event}`.match(/\b(18|19|20)\d{2}\b/);
-  return match ? Number(match[0]) : null;
-}
-
-function outcomeFor(game: ReplayGame): Outcome {
-  if (game.result === '1/2-1/2') return 'draw';
-  const fischerWhite = sideOfFischer(game) === 'white';
-  if (game.result === '1-0') return fischerWhite ? 'win' : 'loss';
-  if (game.result === '0-1') return fischerWhite ? 'loss' : 'win';
-  return 'unknown';
-}
+import { useEffect, useState } from 'react';
+import { loadArchiveStats } from '@/features/archive/loadArchive';
+import type { ArchiveStats } from '@/features/archive/types';
 
 function percent(value: number, total: number): string {
   if (total === 0) return '—';
   return `${Math.round((value / total) * 100)}%`;
 }
 
+function pointsLabel(points: number): string {
+  const rounded = Math.round(points * 2) / 2;
+  return Number.isInteger(rounded) ? String(rounded) : `${Math.floor(rounded)}½`;
+}
+
 export default function RecordDashboard() {
-  const [games, setGames] = useState<ReplayGame[] | null>(null);
+  const [stats, setStats] = useState<ArchiveStats | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    loadFullCorpus()
+    loadArchiveStats()
       .then((loaded) => {
-        if (!cancelled) setGames(loaded);
+        if (!cancelled) setStats(loaded);
       })
       .catch((reason: unknown) => {
-        if (!cancelled) setError(reason instanceof Error ? reason.message : 'The corpus could not be loaded.');
+        if (!cancelled) setError(reason instanceof Error ? reason.message : 'The archive statistics could not be loaded.');
       });
     return () => {
       cancelled = true;
     };
   }, []);
 
-  const view = useMemo(() => {
-    if (!games) return null;
-    const rows = new Map<number | null, YearRow>();
-    const colours = {
-      white: { games: 0, wins: 0, draws: 0, losses: 0 },
-      black: { games: 0, wins: 0, draws: 0, losses: 0 },
-    };
-    const firstMoves = new Map<string, number>();
-    for (const game of games) {
-      const year = yearOf(game);
-      const row = rows.get(year) ?? { year, games: 0, wins: 0, draws: 0, losses: 0, plies: 0 };
-      const outcome = outcomeFor(game);
-      row.games += 1;
-      if (outcome === 'win') row.wins += 1;
-      else if (outcome === 'draw') row.draws += 1;
-      else if (outcome === 'loss') row.losses += 1;
-      row.plies += game.moves.length;
-      rows.set(year, row);
-
-      const colour = sideOfFischer(game);
-      colours[colour].games += 1;
-      if (outcome === 'win') colours[colour].wins += 1;
-      else if (outcome === 'draw') colours[colour].draws += 1;
-      else if (outcome === 'loss') colours[colour].losses += 1;
-
-      if (colour === 'white' && game.moves.length > 0) {
-        const first = game.moves[0].san;
-        firstMoves.set(first, (firstMoves.get(first) ?? 0) + 1);
-      }
-    }
-    const yearRows = Array.from(rows.values()).sort((a, b) => (a.year ?? 9999) - (b.year ?? 9999));
-    const totals = yearRows.reduce(
-      (acc, row) => ({
-        games: acc.games + row.games,
-        wins: acc.wins + row.wins,
-        draws: acc.draws + row.draws,
-        losses: acc.losses + row.losses,
-        plies: acc.plies + row.plies,
-      }),
-      { games: 0, wins: 0, draws: 0, losses: 0, plies: 0 },
-    );
-    const whiteTotal = colours.white.games;
-    const firstMoveRows = Array.from(firstMoves.entries())
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 8);
-    return { yearRows, totals, colours, whiteTotal, firstMoveRows };
-  }, [games]);
-
   if (error) {
     return (
       <div className="error-state" role="alert">
-        {error} The record is not shown rather than using invented numbers.
+        {error} The record is not shown rather than using invented numbers. The curated{' '}
+        <Link href="/games/corpus">126-game corpus</Link> is still available.
       </div>
     );
   }
 
-  if (!view) {
+  if (!stats) {
     return (
       <div className="center-state" role="status">
-        Computing the record from the verified corpus
+        Reading the career archive statistics
       </div>
     );
   }
 
-  const { yearRows, totals, colours, whiteTotal, firstMoveRows } = view;
+  const official = stats.totals.official;
+  const unofficial = stats.totals.unofficial;
+  const yearRows = stats.years;
+  const whiteTotal = stats.colours.white.games;
+  const totalGames = official.games;
 
   return (
     <div>
       <div className="panel" style={{ marginBottom: 24 }}>
         <div className="panel-head">
           <h3>In this archive</h3>
-          <span>
-            {games?.length ?? 0} of {CORPUS_SIZE} records
-          </span>
+          <span>{official.games} official games</span>
         </div>
         <p className="small">
-          Every figure below is computed from the {games?.length ?? 0} verified corpus records that loaded: the 60
-          games of <em>My 60 Memorable Games</em>, Byrne–Fischer 1956, the 23 games of the 1970 Palma Interzonal, the
-          three 1971 Candidates matches and the 21 entries of the 1972 World Championship. It is a record of this
-          archive, not an all-time career total; the unofficial 1992 rematch is replayed separately in{' '}
-          <Link href="/games/rematch-1992">its own chapter</Link> and is not counted here.
+          Every figure below is computed at build time from the {official.games} official games in the career archive:
+          the PGN Mentor career collection cross-checked against the curated sets (My 60 Memorable Games,
+          Byrne–Fischer 1956, the 1970 Palma Interzonal, the 1971 Candidates matches and the 1972 World Championship).
+          {unofficial.games > 0
+            ? ` The unofficial 1992 rematch adds ${unofficial.games} games and is excluded from these totals.`
+            : ''}
         </p>
         <div className="challenge-history" style={{ marginTop: 12 }}>
-          <span>{totals.games} games</span>
-          <span>{totals.wins} wins</span>
-          <span>{totals.draws} draws</span>
-          <span>{totals.losses} losses</span>
-          <span>Score {percent(totals.wins + totals.draws / 2, totals.games)}</span>
-          <span>{totals.games > 0 ? Math.round(totals.plies / totals.games) : 0} plies per game on average</span>
+          <span>{official.games} games</span>
+          <span>{official.wins} wins</span>
+          <span>{official.draws} draws</span>
+          <span>{official.losses} losses</span>
+          <span>Score {pointsLabel(official.points)} ({percent(official.points, official.games)})</span>
+          <span>{official.games > 0 ? Math.round(official.plies / official.games) : 0} plies per game on average</span>
         </div>
+        <p className="footnote" style={{ marginTop: 10 }}>
+          {stats.provenance.multiSource} games are cross-checked against a curated source, {stats.provenance.singleSource}{' '}
+          rest on the single PGN Mentor record, and {stats.provenance.curatedOnly} come from a curated set only.{' '}
+          {stats.generatedFrom.pgnGamesRead} PGN records were read and {stats.generatedFrom.skipped} were dropped in
+          validation.
+        </p>
       </div>
 
       <div className="panel" style={{ marginBottom: 24 }}>
         <div className="panel-head">
           <h3>By year</h3>
-          <span>Corpus only</span>
+          <span>Official games only</span>
         </div>
         <div className="record-table-wrap">
           <table className="record-table">
-            <caption className="sr-only">Record by year in the verified corpus</caption>
+            <caption className="sr-only">Record by year in the official career archive</caption>
             <thead>
               <tr>
                 <th scope="col">Year</th>
@@ -166,16 +108,15 @@ export default function RecordDashboard() {
             </thead>
             <tbody>
               {yearRows.map((row) => {
-                const score = row.wins + row.draws / 2;
-                const share = row.games > 0 ? Math.round((score / row.games) * 100) : 0;
+                const share = row.games > 0 ? Math.round((row.points / row.games) * 100) : 0;
                 return (
-                  <tr key={row.year ?? 'unknown'}>
-                    <th scope="row">{row.year ?? '—'}</th>
+                  <tr key={row.year}>
+                    <th scope="row">{row.year}</th>
                     <td>{row.games}</td>
                     <td>{row.wins}</td>
                     <td>{row.draws}</td>
                     <td>{row.losses}</td>
-                    <td>{percent(score, row.games)}</td>
+                    <td>{percent(row.points, row.games)}</td>
                     <td>
                       <span className="record-bar" aria-hidden="true">
                         <span style={{ width: `${share}%` }} />
@@ -188,23 +129,30 @@ export default function RecordDashboard() {
             <tfoot>
               <tr>
                 <th scope="row">Total</th>
-                <td>{totals.games}</td>
-                <td>{totals.wins}</td>
-                <td>{totals.draws}</td>
-                <td>{totals.losses}</td>
-                <td>{percent(totals.wins + totals.draws / 2, totals.games)}</td>
+                <td>{totalGames}</td>
+                <td>{official.wins}</td>
+                <td>{official.draws}</td>
+                <td>{official.losses}</td>
+                <td>{percent(official.points, official.games)}</td>
                 <td />
               </tr>
             </tfoot>
           </table>
         </div>
+        {unofficial.games > 0 ? (
+          <p className="footnote" style={{ marginTop: 12 }}>
+            Unofficial, not counted above: the 1992 rematch — {unofficial.games} games, {unofficial.wins} wins,{' '}
+            {unofficial.draws} draws, {unofficial.losses} losses, {pointsLabel(unofficial.points)} points.{' '}
+            <Link href="/games/rematch-1992">Open the 1992 chapter</Link>.
+          </p>
+        ) : null}
       </div>
 
       <div className="split-grid">
         <div className="panel">
           <div className="panel-head">
             <h3>By colour</h3>
-            <span>Corpus only</span>
+            <span>Official games</span>
           </div>
           <table className="record-table">
             <caption className="sr-only">Record by Fischer’s colour</caption>
@@ -220,7 +168,7 @@ export default function RecordDashboard() {
             </thead>
             <tbody>
               {(['white', 'black'] as const).map((colour) => {
-                const row = colours[colour];
+                const row = stats.colours[colour];
                 return (
                   <tr key={colour}>
                     <th scope="row">{colour === 'white' ? 'White' : 'Black'}</th>
@@ -244,20 +192,20 @@ export default function RecordDashboard() {
             <h3>First moves as White</h3>
             <span>{whiteTotal} games</span>
           </div>
-          {firstMoveRows.length === 0 ? (
-            <p className="small">No White games loaded.</p>
+          {stats.firstMoves.length === 0 ? (
+            <p className="small">No White games in the archive.</p>
           ) : (
             <ul className="record-moves">
-              {firstMoveRows.map(([san, count]) => {
-                const share = whiteTotal > 0 ? Math.round((count / whiteTotal) * 100) : 0;
+              {stats.firstMoves.map((entry) => {
+                const share = whiteTotal > 0 ? Math.round((entry.count / whiteTotal) * 100) : 0;
                 return (
-                  <li key={san}>
-                    <span className="mono">{san}</span>
+                  <li key={entry.san}>
+                    <span className="mono">{entry.san}</span>
                     <span className="record-bar" aria-hidden="true">
                       <span style={{ width: `${share}%` }} />
                     </span>
                     <span className="mono">
-                      {count} · {share}%
+                      {entry.count} · {share}%
                     </span>
                   </li>
                 );
@@ -265,8 +213,69 @@ export default function RecordDashboard() {
             </ul>
           )}
           <p className="footnote" style={{ marginTop: 12 }}>
-            Opening choices are counted from the first move of every White game in the loaded corpus. The fuller line
+            Opening choices are counted from the first move of every White game in the official archive. The fuller line
             tree is in the <Link href="/openings">opening explorer</Link>.
+          </p>
+        </div>
+      </div>
+
+      <div className="split-grid" style={{ marginTop: 24 }}>
+        <div className="panel">
+          <div className="panel-head">
+            <h3>Most frequent openings</h3>
+            <span>ECO code</span>
+          </div>
+          {stats.openings.length === 0 ? (
+            <p className="small">No ECO codes in the archive records.</p>
+          ) : (
+            <table className="compare-table">
+              <tbody>
+                {stats.openings.slice(0, 12).map((entry) => (
+                  <tr key={entry.eco}>
+                    <td className="mono">{entry.eco}</td>
+                    <td className="mono">{entry.count}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <p className="footnote" style={{ marginTop: 12 }}>
+            Counts are of the ECO codes present in the source records; they are not a claim about an all-time repertoire.
+          </p>
+        </div>
+
+        <div className="panel">
+          <div className="panel-head">
+            <h3>Most played opponents</h3>
+            <span>Official games</span>
+          </div>
+          {stats.opponents.length === 0 ? (
+            <p className="small">No opponent records in the archive.</p>
+          ) : (
+            <table className="compare-table">
+              <thead>
+                <tr>
+                  <th>Opponent</th>
+                  <th>Games</th>
+                  <th>Fischer W–D–L</th>
+                </tr>
+              </thead>
+              <tbody>
+                {stats.opponents.slice(0, 12).map((row) => (
+                  <tr key={row.name}>
+                    <td>{row.name}</td>
+                    <td className="mono">{row.games}</td>
+                    <td className="mono">
+                      {row.wins}–{row.draws}–{row.losses}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <p className="footnote" style={{ marginTop: 12 }}>
+            Head-to-head counts across the official archive only. <Link href="/legacy">Compare rivals</Link> includes
+            every opponent in the archive.
           </p>
         </div>
       </div>

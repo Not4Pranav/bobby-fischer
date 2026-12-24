@@ -1,46 +1,44 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { RIVAL_PROFILES, rivalById, rivalMatchesName } from '@/data/rivalries';
-import { loadFullCorpus } from '@/features/chess/loadGames';
-import type { ReplayGame } from '@/features/chess/types';
+import { RIVAL_PROFILES, rivalMatchesName } from '@/data/rivalries';
+import { loadArchiveIndex } from '@/features/archive/loadArchive';
+import { formatArchiveDate, resultForArchive } from '@/features/archive/replay';
+import type { ArchiveGameSummary } from '@/features/archive/types';
 
 interface RivalRecord {
   total: number;
   wins: number;
   draws: number;
   losses: number;
-  games: ReplayGame[];
+  games: ArchiveGameSummary[];
   openings: { label: string; count: number }[];
 }
 
-function fischerWon(game: ReplayGame): boolean | null {
-  if (game.result === '1/2-1/2') return null;
-  if (game.result === '*') return null;
-  const fischerWhite = game.white.toLowerCase().includes('fischer');
-  if (game.result === '1-0') return fischerWhite;
-  if (game.result === '0-1') return !fischerWhite;
-  return null;
+function matchesOpponent(selectedName: string, opponent: string): boolean {
+  const profile = RIVAL_PROFILES.find((entry) => entry.name === selectedName);
+  if (profile) return rivalMatchesName(profile, opponent);
+  const last = selectedName.trim().toLowerCase().split(/\s+/).slice(-1)[0] ?? '';
+  const candidate = opponent.trim().toLowerCase();
+  return candidate === selectedName.trim().toLowerCase() || candidate.split(/\s+/).slice(-1)[0] === last;
 }
 
-function buildRecord(games: ReplayGame[], profileId: string): RivalRecord {
-  const profile = rivalById(profileId);
-  if (!profile) return { total: 0, wins: 0, draws: 0, losses: 0, games: [], openings: [] };
+function buildRecord(games: ArchiveGameSummary[], selectedName: string): RivalRecord {
   const selected = games
     .filter((game) => {
-      const fischerWhite = game.white.toLowerCase().includes('fischer');
-      const opponent = fischerWhite ? game.black : game.white;
-      return rivalMatchesName(profile, opponent);
+      if (game.unofficial) return false;
+      const opponent = game.fischerColor === 'white' ? game.black : game.white;
+      return matchesOpponent(selectedName, opponent);
     })
-    .sort((a, b) => b.date.slice(0, 4).localeCompare(a.date.slice(0, 4)));
+    .sort((a, b) => b.sortDate - a.sortDate);
   let wins = 0;
   let draws = 0;
   let losses = 0;
   const openingCounter = new Map<string, number>();
   for (const game of selected) {
-    const outcome = fischerWon(game);
-    if (outcome === true) wins += 1;
-    else if (outcome === false) losses += 1;
+    if (game.outcome === 'win') wins += 1;
+    else if (game.outcome === 'loss') losses += 1;
     else draws += 1;
     const label = game.opening || game.eco || 'Not catalogued';
     openingCounter.set(label, (openingCounter.get(label) ?? 0) + 1);
@@ -48,74 +46,113 @@ function buildRecord(games: ReplayGame[], profileId: string): RivalRecord {
   const openings = Array.from(openingCounter.entries())
     .map(([label, count]) => ({ label, count }))
     .sort((a, b) => b.count - a.count)
-    .slice(0, 4);
+    .slice(0, 5);
   return { total: selected.length, wins, draws, losses, games: selected, openings };
 }
 
 export default function RivalryCompare() {
-  const [games, setGames] = useState<ReplayGame[] | null>(null);
+  const [games, setGames] = useState<ArchiveGameSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [profileId, setProfileId] = useState('spassky');
+  const [selectedName, setSelectedName] = useState('Boris Spassky');
 
   useEffect(() => {
     let cancelled = false;
-    loadFullCorpus()
+    loadArchiveIndex()
       .then((loaded) => {
         if (!cancelled) setGames(loaded);
       })
       .catch((reason: unknown) => {
-        if (!cancelled) setError(reason instanceof Error ? reason.message : 'The archive corpus could not be loaded.');
+        if (!cancelled) setError(reason instanceof Error ? reason.message : 'The career archive could not be loaded.');
       });
     return () => {
       cancelled = true;
     };
   }, []);
 
-  const profile = rivalById(profileId) ?? RIVAL_PROFILES[0];
-  const record = useMemo(() => buildRecord(games ?? [], profileId), [games, profileId]);
+  const opponents = useMemo(() => {
+    if (!games) return [] as { name: string; count: number }[];
+    const counter = new Map<string, number>();
+    for (const game of games) {
+      if (game.unofficial) continue;
+      const name = game.fischerColor === 'white' ? game.black : game.white;
+      if (!name || /fischer/i.test(name)) continue;
+      counter.set(name, (counter.get(name) ?? 0) + 1);
+    }
+    return Array.from(counter.entries())
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  }, [games]);
+
+  const profile = RIVAL_PROFILES.find((entry) => entry.name === selectedName) ?? null;
+  const record = useMemo(() => buildRecord(games ?? [], selectedName), [games, selectedName]);
+  const activeProfileId =
+    RIVAL_PROFILES.find((entry) => entry.name === selectedName)?.id ??
+    (profile ? profile.id : 'custom');
 
   if (error) {
     return (
       <div className="error-state" role="alert">
-        {error} No head-to-head numbers are displayed until the verified games are available.
+        {error} No head-to-head numbers are displayed until the archive games are available.
       </div>
     );
   }
 
   return (
     <div>
-      <div className="rival-picker" role="group" aria-label="Choose an opponent">
+      <div className="rival-picker" role="group" aria-label="Choose a featured opponent">
         {RIVAL_PROFILES.map((entry) => (
           <button
             key={entry.id}
             type="button"
-            className={`filter-button${profileId === entry.id ? ' is-active' : ''}`}
-            aria-pressed={profileId === entry.id}
-            onClick={() => setProfileId(entry.id)}
+            className={`filter-button${activeProfileId === entry.id ? ' is-active' : ''}`}
+            aria-pressed={activeProfileId === entry.id}
+            onClick={() => setSelectedName(entry.name)}
           >
             {entry.name}
           </button>
         ))}
       </div>
 
+      <label className="archive-filter" style={{ marginBottom: 24, maxWidth: 360 }}>
+        <span>Any opponent in the archive</span>
+        <select value={selectedName} onChange={(event) => setSelectedName(event.target.value)}>
+          {!profile ? <option value={selectedName}>{selectedName}</option> : null}
+          {opponents.map((entry) => (
+            <option key={entry.name} value={entry.name}>
+              {entry.name} ({entry.count})
+            </option>
+          ))}
+        </select>
+      </label>
+
       {!games ? (
         <div className="center-state" role="status">
-          Loading the verified comparison corpus
+          Loading the career archive comparison
         </div>
       ) : (
         <div className="compare-grid">
           <div>
-            <p className="eyebrow">{profile.role}</p>
-            <h2 style={{ fontSize: 'clamp(34px, 4.5vw, 56px)', marginBottom: 14 }}>{profile.name}</h2>
-            <p style={{ color: 'var(--ivory-soft)', maxWidth: '56ch' }}>{profile.overview}</p>
-            <p style={{ color: 'var(--silver)', fontSize: 13 }}>{profile.relationship}</p>
+            <p className="eyebrow">{profile ? profile.role : 'Opponent in the career archive'}</p>
+            <h2 style={{ fontSize: 'clamp(34px, 4.5vw, 56px)', marginBottom: 14 }}>{selectedName}</h2>
+            {profile ? (
+              <>
+                <p style={{ color: 'var(--ivory-soft)', maxWidth: '56ch' }}>{profile.overview}</p>
+                <p style={{ color: 'var(--silver)', fontSize: 13 }}>{profile.relationship}</p>
+              </>
+            ) : (
+              <p style={{ color: 'var(--ivory-soft)', maxWidth: '56ch' }}>
+                Counts computed from the official games in the career archive where {selectedName} sat across the board
+                from Fischer. The archive holds {record.total} such game{record.total === 1 ? '' : 's'}; this is a record
+                of the archive, not an all-time head-to-head total.
+              </p>
+            )}
 
             <table className="compare-table" style={{ marginTop: 26 }}>
               <thead>
                 <tr>
-                  <th>Included in this archive</th>
+                  <th>In this archive</th>
                   <th>Fischer</th>
-                  <th>{profile.name.split(' ').slice(-1)[0]}</th>
+                  <th>{selectedName.split(' ').slice(-1)[0]}</th>
                 </tr>
               </thead>
               <tbody>
@@ -142,28 +179,28 @@ export default function RivalryCompare() {
               </tbody>
             </table>
             <p className="footnote" style={{ marginTop: 12 }}>
-              These are counts of the verified games in this archive only. They are not presented as all-time
-              head-to-head totals. For {profile.name}, the archive’s coverage is {record.total}{' '}
-              {record.total === 1 ? 'game' : 'games'}
-              {profile.id === 'spassky' ? '; Game 2 of the 1972 match is counted as a forfeit.' : '.'}
+              These are counts of the official games in this archive only. Unofficial 1992 rematch games are excluded
+              from the comparison. {selectedName === 'Boris Spassky' ? 'Game 2 of the 1972 match counts as a forfeit.' : ''}
             </p>
 
-            <div className="panel" style={{ marginTop: 24 }}>
-              <div className="panel-head">
-                <h3>Style note</h3>
-                <span className={`note-tag ${profile.styleKind}`}>
-                  {profile.styleKind === 'documented' ? 'Documented' : 'Interpretation'}
-                </span>
+            {profile ? (
+              <div className="panel" style={{ marginTop: 24 }}>
+                <div className="panel-head">
+                  <h3>Style note</h3>
+                  <span className={`note-tag ${profile.styleKind}`}>
+                    {profile.styleKind === 'documented' ? 'Documented' : 'Interpretation'}
+                  </span>
+                </div>
+                <p className="small">{profile.styleNote}</p>
+                <p className="source-line">
+                  {profile.sources.map((source) => (
+                    <a key={source.url} href={source.url} target="_blank" rel="noreferrer">
+                      {source.label}
+                    </a>
+                  ))}
+                </p>
               </div>
-              <p className="small">{profile.styleNote}</p>
-              <p className="source-line">
-                {profile.sources.map((source) => (
-                  <a key={source.url} href={source.url} target="_blank" rel="noreferrer">
-                    {source.label}
-                  </a>
-                ))}
-              </p>
-            </div>
+            ) : null}
           </div>
 
           <aside className="aside-stack">
@@ -173,7 +210,7 @@ export default function RivalryCompare() {
                 <span>{record.openings.length} named</span>
               </div>
               {record.openings.length === 0 ? (
-                <p className="small">No opening metadata is available for the included games.</p>
+                <p className="small">No opening metadata is available for these games.</p>
               ) : (
                 <table className="compare-table">
                   <tbody>
@@ -187,8 +224,8 @@ export default function RivalryCompare() {
                 </table>
               )}
               <p className="footnote" style={{ marginTop: 12 }}>
-                Opening names come from the source record where available. Where a name is not present, the ECO code
-                is shown instead; “not catalogued” is used only when neither is available.
+                Opening names come from the source record where available. Where a name is not present, the ECO code or
+                “not catalogued” is shown instead.
               </p>
             </div>
 
@@ -198,31 +235,29 @@ export default function RivalryCompare() {
                 <span>{record.games.length}</span>
               </div>
               {record.games.length === 0 ? (
-                <p className="small">No game against {profile.name} is in the current comparison corpus.</p>
+                <p className="small">No official game against {selectedName} is in the archive.</p>
               ) : (
                 <ul className="opening-moves">
-                  {record.games.slice(0, 10).map((game) => (
+                  {record.games.slice(0, 12).map((game) => (
                     <li key={game.id}>
-                      <a
+                      <Link
                         className="opening-move"
-                        href={game.sourceUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        style={{ gridTemplateColumns: '1fr 68px' }}
+                        href={`/games/g/${game.slug}`}
+                        style={{ gridTemplateColumns: '1fr 64px' }}
                       >
                         <span className="san" style={{ fontFamily: 'var(--font-body)', fontSize: 12 }}>
-                          {game.title}
+                          {formatArchiveDate(game.date)} · {game.event}
                         </span>
-                        <span className="count">{game.result}</span>
-                      </a>
+                        <span className="count">{resultForArchive(game.result)}</span>
+                      </Link>
                     </li>
                   ))}
                 </ul>
               )}
-              {record.games.length > 10 ? (
+              {record.games.length > 12 ? (
                 <p className="footnote" style={{ marginTop: 12 }}>
-                  The list shows the first ten of {record.games.length} included encounters. Every entry links to
-                  its source record; no match is invented or silently omitted from the count.
+                  Showing the twelve most recent of {record.games.length} encounters. The full list is in the{' '}
+                  <Link href="/games">career ledger</Link>.
                 </p>
               ) : null}
             </div>

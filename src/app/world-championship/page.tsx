@@ -1,12 +1,21 @@
 import Link from 'next/link';
 import MatchBrowser from '@/components/chess/MatchBrowser';
 import ScoreProgress from '@/components/chess/ScoreProgress';
+import DocumentaryScroller from '@/components/site/DocumentaryScroller';
 import { MATCH_1972_SUMMARY } from '@/data/worldChampionship';
+import { build1972Film } from '@/lib/films';
 
 export const metadata = {
   title: 'World Championship 1972',
   description:
     'The complete Reykjavík match record: 21 sourced game narratives, the Game 2 forfeit, the running score and an interactive 3D game timeline.',
+  alternates: {
+    canonical: '/world-championship/',
+    languages: {
+      en: '/world-championship/',
+      es: '/es/world-championship/',
+    },
+  },
 };
 
 const CHAPTERS = [
@@ -56,6 +65,7 @@ const CHAPTERS = [
 
 export default function WorldChampionshipPage() {
   const summary = MATCH_1972_SUMMARY;
+  const film = build1972Film(CHAPTERS);
   return (
     <div className="page-shell">
       <section className="page-hero">
@@ -129,18 +139,15 @@ export default function WorldChampionshipPage() {
             argument or annotation.
           </p>
         </div>
-        <div className="chapter-grid">
-          {CHAPTERS.map((chapter) => (
-            <article key={chapter.kicker} className="panel chapter-card">
-              <p className="eyebrow">{chapter.kicker}</p>
-              <h3>{chapter.title}</h3>
-              <p className="small">{chapter.body}</p>
-              <p className="source-line">
-                <span>{chapter.source}</span>
-              </p>
-            </article>
-          ))}
-        </div>
+        <DocumentaryScroller
+          steps={film}
+          label="The 1972 film"
+          intro="Scroll or use the arrow keys to move through six chapters. The stage follows the chapter in focus and shows a position from the verified score for each one — Game 2, the forfeit, has no board."
+        />
+        <p className="source-line" style={{ marginTop: 18 }}>
+          <Link href="/documents#unscr-757">Documents: UN Security Council Resolution 757 (1992)</Link>
+          <Link href="/es/world-championship">Leer esta película en español</Link>
+        </p>
       </section>
 
       <section className="section" id="context">

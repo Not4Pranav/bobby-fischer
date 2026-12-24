@@ -8,8 +8,8 @@ import { LIFE_TIMELINE } from '@/data/timeline';
 import { MATCH_1972 } from '@/data/worldChampionship';
 import { MIND_EXPERIMENTS, PUZZLES } from '@/data/lab';
 import { OPENING_FAMILIES } from '@/data/openings';
-import { loadFullCorpus } from '@/features/chess/loadGames';
-import type { ReplayGame } from '@/features/chess/types';
+import { loadArchiveSearchIndex } from '@/features/archive/loadArchive';
+import type { ArchiveSearchEntry } from '@/features/archive/types';
 
 interface SearchResult {
   id: string;
@@ -21,18 +21,25 @@ interface SearchResult {
 const CHAPTER_RESULTS: SearchResult[] = [
   { id: 'home', title: 'Home', meta: 'The opening and chapter index', href: '/' },
   { id: 'biography', title: 'Biography', meta: 'Life in moves — thirteen sourced exhibits', href: '/biography' },
-  { id: 'games', title: 'Games', meta: 'The verified score records', href: '/games' },
-  { id: 'corpus', title: 'The full corpus', meta: `${CORPUS_SIZE} verified records`, href: '/games/corpus' },
+  { id: 'games', title: 'Games', meta: 'The career archive ledger', href: '/games' },
+  { id: 'events', title: 'Events', meta: 'Every tournament and match in the archive', href: '/events' },
+  { id: 'corpus', title: 'The curated corpus', meta: `${CORPUS_SIZE} curated verified records`, href: '/games/corpus' },
   { id: 'collection', title: 'My 60 Memorable Games', meta: 'Sixty games, 1957–1969', href: '/games/collection' },
   { id: 'palma', title: 'Palma de Mallorca 1970', meta: 'The 23 Interzonal games', href: '/games/palma-1970' },
   { id: 'rematch', title: 'The 1992 rematch', meta: 'Unofficial Fischer–Spassky rematch, 30 games', href: '/games/rematch-1992' },
   { id: 'world-championship', title: 'World Championship 1972', meta: 'Reykjavík, 21 entries, the forfeit in Game 2', href: '/world-championship' },
   { id: 'laboratory', title: 'Chess Laboratory', meta: 'Experiments, puzzles and workbench', href: '/laboratory' },
-  { id: 'openings', title: 'Openings', meta: 'Opening tree computed from the corpus', href: '/openings' },
+  { id: 'masterclass', title: 'Masterclass', meta: 'Four sourced courses with progress and review', href: '/masterclass' },
+  { id: 'train', title: 'Guess the Move', meta: 'Training over every game in the archive', href: '/train' },
+  { id: 'ask', title: 'Ask the archive', meta: 'Grounded answers with citations', href: '/ask' },
+  { id: 'documents', title: 'Documents', meta: 'Verified transcriptions and record notes', href: '/documents' },
+  { id: 'openings', title: 'Openings', meta: 'Opening tree computed from the archive', href: '/openings' },
   { id: 'chess960', title: 'Chess960', meta: 'All 960 Scharnagl positions and local play', href: '/chess960' },
   { id: 'archives', title: 'Archives', meta: 'Rights-cleared photographs and provenance', href: '/archives' },
-  { id: 'legacy', title: 'Legacy', meta: 'Rivalries, controversies and sources', href: '/legacy' },
+  { id: 'atlas', title: 'Atlas', meta: 'Venues, timeline and the rating record', href: '/atlas' },
+  { id: 'exhibition', title: 'Exhibition', meta: 'One room, six plates, the board', href: '/exhibition' },
   { id: 'record', title: 'The record', meta: 'Record and repertoire by year', href: '/record' },
+  { id: 'legacy', title: 'Legacy', meta: 'Rivalries, controversies and sources', href: '/legacy' },
 ];
 
 function includesQuery(haystack: string, query: string): boolean {
@@ -41,7 +48,7 @@ function includesQuery(haystack: string, query: string): boolean {
 
 export default function SearchDialog({ onClose }: { onClose: () => void }) {
   const [query, setQuery] = useState('');
-  const [games, setGames] = useState<ReplayGame[] | null>(null);
+  const [archiveEntries, setArchiveEntries] = useState<ArchiveSearchEntry[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -81,12 +88,14 @@ export default function SearchDialog({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     let cancelled = false;
-    loadFullCorpus()
+    loadArchiveSearchIndex()
       .then((loaded) => {
-        if (!cancelled) setGames(loaded);
+        if (!cancelled) setArchiveEntries(loaded);
       })
       .catch((reason: unknown) => {
-        if (!cancelled) setLoadError(reason instanceof Error ? reason.message : 'The corpus could not be loaded.');
+        if (!cancelled) {
+          setLoadError(reason instanceof Error ? reason.message : 'The archive index could not be loaded.');
+        }
       });
     return () => {
       cancelled = true;
@@ -98,7 +107,7 @@ export default function SearchDialog({ onClose }: { onClose: () => void }) {
     if (q.length === 0) return [] as { group: string; items: SearchResult[] }[];
     const groups: { group: string; items: SearchResult[] }[] = [];
 
-    const chapters = CHAPTER_RESULTS.filter((item) => includesQuery(`${item.title} ${item.meta}`, q)).slice(0, 4);
+    const chapters = CHAPTER_RESULTS.filter((item) => includesQuery(`${item.title} ${item.meta}`, q)).slice(0, 5);
     if (chapters.length) groups.push({ group: 'Chapters', items: chapters });
 
     const match1972 = MATCH_1972.filter((entry) =>
@@ -166,26 +175,25 @@ export default function SearchDialog({ onClose }: { onClose: () => void }) {
       }));
     if (openings.length) groups.push({ group: 'Openings', items: openings });
 
-    if (games) {
-      const corpus = games
-        .filter((game) =>
-          includesQuery(
-            `${game.title} ${game.white} ${game.black} ${game.event} ${game.site} ${game.date} ${game.opening} ${game.eco}`,
-            q,
-          ),
-        )
-        .slice(0, 8)
-        .map<SearchResult>((game) => ({
-          id: game.id,
-          title: game.title,
-          meta: `${game.event}${game.date ? ` · ${game.date}` : ''}`,
-          href: `/games/corpus#game=${encodeURIComponent(game.id)}`,
+    if (archiveEntries) {
+      const tokens = q.split(/\s+/).filter(Boolean);
+      const matches = archiveEntries
+        .filter((entry) => {
+          const haystack = `${entry.title} ${entry.meta} ${entry.text}`.toLowerCase();
+          return tokens.every((token) => haystack.includes(token));
+        })
+        .slice(0, 10)
+        .map<SearchResult>((entry) => ({
+          id: entry.id,
+          title: entry.title,
+          meta: entry.meta,
+          href: entry.href,
         }));
-      if (corpus.length) groups.push({ group: `Games (${CORPUS_SIZE})`, items: corpus });
+      if (matches.length) groups.push({ group: 'Career archive', items: matches });
     }
 
     return groups;
-  }, [games, query]);
+  }, [archiveEntries, query]);
 
   return (
     <div
@@ -205,7 +213,7 @@ export default function SearchDialog({ onClose }: { onClose: () => void }) {
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search games, players, openings, exhibits, plates…"
+            placeholder="Search games, players, events, openings, documents…"
             autoComplete="off"
           />
           <button type="button" className="control-button" onClick={onClose}>
@@ -215,14 +223,16 @@ export default function SearchDialog({ onClose }: { onClose: () => void }) {
         <div className="search-results" aria-live="polite">
           {query.trim().length === 0 ? (
             <p className="small">
-              Search across the {CORPUS_SIZE} verified games, the 1972 chapters, biography exhibits, archive plates,
-              laboratory puzzles and opening families.
+              Search the career archive — every game and event — plus the 1972 chapters, biography exhibits, documents,
+              archive plates, laboratory puzzles and opening families.
             </p>
           ) : (
             <>
-              {loadError ? <p className="error-state">{loadError} Game results are not shown.</p> : null}
-              {games === null && !loadError ? <p className="small">Loading the game index…</p> : null}
-              {groups.length === 0 && games !== null ? (
+              {loadError ? (
+                <p className="error-state">{loadError} Archive results are not shown; chapters and exhibits still are.</p>
+              ) : null}
+              {archiveEntries === null && !loadError ? <p className="small">Loading the archive index…</p> : null}
+              {groups.length === 0 && archiveEntries !== null ? (
                 <p className="small">No result matches “{query.trim()}”. Try a player, event, year or opening.</p>
               ) : null}
               {groups.map((group) => (

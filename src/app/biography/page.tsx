@@ -1,5 +1,7 @@
 import Link from 'next/link';
+import DocumentaryScroller from '@/components/site/DocumentaryScroller';
 import { LIFE_TIMELINE } from '@/data/timeline';
+import { filmBiography } from '@/lib/films';
 
 export const metadata = {
   title: 'Biography',
@@ -8,6 +10,7 @@ export const metadata = {
 };
 
 export default function BiographyPage() {
+  const film = filmBiography();
   return (
     <div className="page-shell">
       <section className="page-hero">
@@ -29,6 +32,20 @@ export default function BiographyPage() {
             date, licence and source travel with it.
           </p>
         </div>
+      </section>
+
+      <section className="section" id="film">
+        <div className="section-head">
+          <div>
+            <p className="eyebrow">The life in one scroll</p>
+            <h2 className="section-title">Thirteen steps through the record.</h2>
+          </div>
+          <p className="section-copy">
+            The same sourced milestones as a documentary scroller. Each step links to its full exhibit; nothing is
+            added that the exhibit does not carry.
+          </p>
+        </div>
+        <DocumentaryScroller steps={film} label="Biography film" />
       </section>
 
       <section className="section">

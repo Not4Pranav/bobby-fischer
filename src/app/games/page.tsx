@@ -1,13 +1,18 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
-import GameLedger from '@/components/chess/GameLedger';
+import ArchiveLedger from '@/components/chess/ArchiveLedger';
+import { readArchiveManifest, readArchiveStats } from '@/lib/archiveServer';
 
-export const metadata = {
+export const metadata: Metadata = {
   title: 'Games',
   description:
-    'Replay verified Fischer games on a real 3D chessboard, including the Game of the Century and the 1971 Candidates matches.',
+    'The career archive: every verified Fischer game with filters, provenance and a shareable board page, from the PGN Mentor career collection and the curated archive sets.',
 };
 
 export default function GamesPage() {
+  const stats = readArchiveStats();
+  const manifest = readArchiveManifest();
+
   return (
     <div className="page-shell">
       <section className="page-hero">
@@ -15,39 +20,42 @@ export default function GamesPage() {
           <p className="page-kicker">Chapter 02 / Games</p>
           <h1 className="page-title wide">The scores come first.</h1>
           <p className="page-lede">
-            Each game here is a move record before it is a story. Replay it, step through it, rotate the board, select a
-            piece, branch into a variation, or compare it with Stockfish without confusing the engine for the history.
+            The career archive holds {stats ? stats.totals.all.games : 'hundreds of'} game records. Each one is a move
+            record before it is a story: replay it, step through it, rotate the board, select a piece, branch into a
+            variation, or compare it with Stockfish without confusing the engine for the history.
           </p>
         </div>
         <div className="page-aside">
           <p>
-            The Game of the Century is correctly listed as Donald Byrne vs Bobby Fischer, 1956. The 1971 entries are
-            complete Candidates matches. The 1972 match is in the World Championship chapter.
+            {stats
+              ? `Official record in the archive: ${stats.totals.official.games} games, ${stats.totals.official.wins} wins, ${stats.totals.official.draws} draws and ${stats.totals.official.losses} losses. The unofficial 1992 rematch adds ${stats.totals.unofficial.games} games (${stats.totals.unofficial.wins}–${stats.totals.unofficial.draws}–${stats.totals.unofficial.losses}) and is labelled throughout.`
+              : 'The curated sets — My 60 Memorable Games, Byrne–Fischer 1956, the 1970 Palma Interzonal and the 1971 and 1972 matches — remain available in the curated corpus browser.'}
           </p>
           <p>
-            The history is selective, not exhaustive: the corpus combines the sixty games of My 60 Memorable
-            Games, Byrne–Fischer 1956, the 1970 Palma Interzonal and the 1971 and 1972 match records. The 1992 rematch
-            sits outside the corpus and is labelled unofficial. Opening frequencies elsewhere are drawn from this same
-            corpus.
+            {manifest
+              ? `${manifest.multiSource} records are cross-checked move for move against the curated sets; ${manifest.singleSource} rest on the single PGN Mentor source. ${manifest.skipped.total} PGN entries were dropped as invalid, duplicate or incomplete and never patched.`
+              : 'Every move is checked by chessops when loaded.'}
           </p>
           <p className="source-line">
-            <Link href="/games/corpus">Browse all 126 verified records</Link>
+            <Link href="/events">All events</Link>
+            <Link href="/games/corpus">Curated 126-game corpus</Link>
+            <Link href="/record">The record</Link>
           </p>
         </div>
       </section>
 
-      <section className="section">
+      <section className="section" id="ledger">
         <div className="section-head">
           <div>
-            <p className="eyebrow">The ledger</p>
+            <p className="eyebrow">The career ledger</p>
             <h2 className="section-title">Verified score records.</h2>
           </div>
           <p className="section-copy">
-            Click a record to open its board. The board is not a video or a decorative animation; it applies the same
-            rules engine used by the laboratory and the Chess960 game.
+            Filter by year, opponent, colour, result or source. Every record opens its own page with a static score,
+            provenance, a citation and the shared rules-driven board.
           </p>
         </div>
-        <GameLedger />
+        <ArchiveLedger />
       </section>
 
       <section className="section">
@@ -63,20 +71,22 @@ export default function GamesPage() {
           </div>
           <div className="panel">
             <div className="panel-head">
-              <h3>Score sources</h3>
-              <span>Curated</span>
+              <h3>Curated chapters</h3>
+              <span>Sources</span>
             </div>
             <p className="small">
-              Match scores come from the chess.rodeo library; the 60 games come from the ChessPGN transcription of My
-              60 Memorable Games; the 1970 Palma Interzonal comes from OlimpBase; the 1992 rematch from the Mark Weeks
-              archive. Every move is checked by chessops when loaded.
+              The curated sets remain the reference where they overlap with the career archive: 60 games from My 60
+              Memorable Games (ChessPGN transcription), Byrne–Fischer 1956 (chess.rodeo), the 1970 Palma Interzonal
+              (OlimpBase), the 1971 Candidates matches and the 1972 World Championship (chess.rodeo), and the 1992
+              rematch (Mark Weeks archive). The wider career collection comes from PGN Mentor.
             </p>
             <p className="source-line">
               <Link href="/world-championship">The 1972 match</Link>
               <Link href="/games/palma-1970">Palma 1970</Link>
               <Link href="/games/rematch-1992">The 1992 rematch</Link>
-              <a href="https://github.com/brianerdelyi/ChessPGN" target="_blank" rel="noreferrer">
-                ChessPGN
+              <Link href="/games/collection">My 60 Memorable Games</Link>
+              <a href="https://pgnmentor.com/players/Fischer.zip" target="_blank" rel="noreferrer">
+                PGN Mentor: Fischer.zip
               </a>
             </p>
           </div>
