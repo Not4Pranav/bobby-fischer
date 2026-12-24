@@ -1,0 +1,250 @@
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import process from 'node:process';
+import { deflateSync } from 'node:zlib';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const OUT_DIR = path.join(ROOT, 'out');
+
+function exists(relative) {
+  return existsSync(path.join(OUT_DIR, relative));
+}
+
+// ---------------------------------------------------------------------------
+// Small generated PNG icons (drawn pixel by pixel, no image dependency)
+// ---------------------------------------------------------------------------
+
+function crc32(buffer) {
+  let crc = 0xffffffff;
+  for (let index = 0; index < buffer.length; index += 1) {
+    crc ^= buffer[index];
+    for (let bit = 0; bit < 8; bit += 1) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function pngChunk(type, data) {
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(data.length, 0);
+  const typeBuffer = Buffer.from(type, 'ascii');
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(Buffer.concat([typeBuffer, data])), 0);
+  return Buffer.concat([length, typeBuffer, data, crc]);
+}
+
+function encodePng(width, height, rgba) {
+  const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8;
+  header[9] = 6;
+  header[10] = 0;
+  header[11] = 0;
+  header[12] = 0;
+  const raw = Buffer.alloc((width * 4 + 1) * height);
+  for (let y = 0; y < height; y += 1) {
+    raw[y * (width * 4 + 1)] = 0;
+    rgba.copy(raw, y * (width * 4 + 1) + 1, y * width * 4, (y + 1) * width * 4);
+  }
+  return Buffer.concat([
+    signature,
+    pngChunk('IHDR', header),
+    pngChunk('IDAT', deflateSync(raw, { level: 9 })),
+    pngChunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+function paintIcon(size, margin, maskable) {
+  const rgba = Buffer.alloc(size * size * 4);
+  const ink = [5, 5, 5];
+  const gold = [192, 160, 98];
+  const dark = [29, 28, 26];
+  const ivory = [237, 230, 214];
+  const boardSize = size - margin * 2;
+  const square = boardSize / 8;
+  const corner = maskable ? 0 : Math.round(size * 0.08);
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      let color = ink;
+      if (!maskable) {
+        // rounded-square vignette so the icon reads on any launcher
+        const dx = Math.max(0, Math.max(corner - x, x - (size - 1 - corner)));
+        const dy = Math.max(0, Math.max(corner - y, y - (size - 1 - corner)));
+        if (dx * dx + dy * dy > corner * corner) color = ink;
+      }
+      if (x >= margin && y >= margin && x < margin + boardSize && y < margin + boardSize) {
+        const file = Math.floor((x - margin) / square);
+        const rank = Math.floor((y - margin) / square);
+        color = (file + rank) % 2 === 0 ? gold : dark;
+      }
+      // A small ivory disc in the centre, a quiet "piece" mark.
+      const cx = size / 2;
+      const cy = size / 2;
+      const r = boardSize * 0.13;
+      const distance = Math.hypot(x - cx, y - cy);
+      if (distance <= r) color = ivory;
+      if (distance <= r * 0.52) color = ink;
+      const offset = (y * size + x) * 4;
+      rgba[offset] = color[0];
+      rgba[offset + 1] = color[1];
+      rgba[offset + 2] = color[2];
+      rgba[offset + 3] = 255;
+    }
+  }
+  return encodePng(size, size, rgba);
+}
+
+function writeIcons() {
+  const iconsDir = path.join(OUT_DIR, 'icons');
+  mkdirSync(iconsDir, { recursive: true });
+  writeFileSync(path.join(iconsDir, 'icon-192.png'), paintIcon(192, 32, false));
+  writeFileSync(path.join(iconsDir, 'icon-512.png'), paintIcon(512, 80, false));
+  writeFileSync(path.join(iconsDir, 'icon-maskable-512.png'), paintIcon(512, 128, true));
+}
+
+// ---------------------------------------------------------------------------
+// Service worker: versioned precache of the shell, runtime caching elsewhere.
+// ---------------------------------------------------------------------------
+
+function buildServiceWorker() {
+  const versionSource = exists('data/archive/games-index.json')
+    ? `${statSync(path.join(OUT_DIR, 'data/archive/games-index.json')).size}-${statSync(path.join(OUT_DIR, 'data/archive/games-index.json')).mtimeMs}`
+    : String(Date.now());
+  const version = `bf-${Buffer.from(versionSource).toString('hex').slice(0, 10)}-${Date.now().toString(36)}`;
+
+  const precacheCandidates = [
+    '/',
+    '/offline/',
+    '/games/',
+    '/record/',
+    '/events/',
+    '/documents/',
+    '/ask/',
+    '/manifest.webmanifest',
+    '/icon.svg',
+    '/icons/icon-192.png',
+    '/icons/icon-512.png',
+  ];
+  const precache = precacheCandidates.filter((url) => {
+    const relative = url === '/' ? 'index.html' : url.endsWith('/') ? `${url.slice(1)}index.html` : url.slice(1);
+    return exists(relative);
+  });
+
+  const script = `// Generated by scripts/postbuild-sw.mjs. Do not edit by hand.
+const VERSION = ${JSON.stringify(version)};
+const PRECACHE = ${JSON.stringify(precache)};
+const SHELL_CACHE = VERSION + '-shell';
+const RUNTIME_CACHE = VERSION + '-runtime';
+const DATA_CACHE = VERSION + '-data';
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches
+      .open(SHELL_CACHE)
+      .then((cache) => Promise.all(PRECACHE.map((url) => cache.add(new Request(url, { cache: 'reload' })).catch(() => undefined))))
+      .then(() => self.skipWaiting()),
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key !== SHELL_CACHE && key !== RUNTIME_CACHE && key !== DATA_CACHE)
+            .map((key) => caches.delete(key)),
+        ),
+      )
+      .then(() => self.clients.claim()),
+  );
+});
+
+function isCacheable(response) {
+  return response && response.ok && (response.type === 'basic' || response.type === 'default');
+}
+
+async function networkFirst(request, cacheName, fallbackUrl) {
+  const cache = await caches.open(cacheName);
+  try {
+    const response = await fetch(request);
+    if (isCacheable(response)) cache.put(request, response.clone());
+    return response;
+  } catch (error) {
+    const cached = await cache.match(request);
+    if (cached) return cached;
+    if (fallbackUrl) {
+      const fallback = await caches.match(fallbackUrl);
+      if (fallback) return fallback;
+    }
+    throw error;
+  }
+}
+
+async function cacheFirst(request, cacheName) {
+  const cache = await caches.open(cacheName);
+  const cached = await cache.match(request);
+  if (cached) return cached;
+  const response = await fetch(request);
+  if (isCacheable(response)) cache.put(request, response.clone());
+  return response;
+}
+
+async function staleWhileRevalidate(request, cacheName) {
+  const cache = await caches.open(cacheName);
+  const cached = await cache.match(request);
+  const pending = fetch(request)
+    .then((response) => {
+      if (isCacheable(response)) cache.put(request, response.clone());
+      return response;
+    })
+    .catch(() => undefined);
+  return cached || (await pending) || Response.error();
+}
+
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/')) return;
+
+  if (request.mode === 'navigate') {
+    event.respondWith(networkFirst(request, RUNTIME_CACHE, '/offline/'));
+    return;
+  }
+  if (url.pathname.startsWith('/_next/static/') || url.pathname.startsWith('/fonts/') || url.pathname.startsWith('/icons/')) {
+    event.respondWith(cacheFirst(request, SHELL_CACHE));
+    return;
+  }
+  if (url.pathname.startsWith('/data/archive/')) {
+    event.respondWith(staleWhileRevalidate(request, DATA_CACHE));
+    return;
+  }
+  if (url.pathname.startsWith('/data/') || url.pathname.startsWith('/archive/') || url.pathname.startsWith('/pieces/') || url.pathname.startsWith('/models/')) {
+    event.respondWith(staleWhileRevalidate(request, RUNTIME_CACHE));
+    return;
+  }
+  event.respondWith(networkFirst(request, RUNTIME_CACHE));
+});
+`;
+  writeFileSync(path.join(OUT_DIR, 'sw.js'), script);
+  return { version, precache };
+}
+
+if (!existsSync(OUT_DIR)) {
+  console.warn('postbuild: out/ was not found; skipping service worker and icons.');
+  process.exit(0);
+}
+
+try {
+  writeIcons();
+  const info = buildServiceWorker();
+  console.log(`postbuild: wrote icons and sw.js (${info.version}, ${info.precache.length} precached routes).`);
+} catch (error) {
+  console.error(`postbuild failed: ${error instanceof Error ? error.stack ?? error.message : String(error)}`);
+  process.exit(1);
+}

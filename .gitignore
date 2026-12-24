@@ -6,3 +6,5 @@ dist
 *.tsbuildinfo
 next-env.d.ts
 public/data/corpus-bundle.json
+public/data/archive
+.lighthouseci

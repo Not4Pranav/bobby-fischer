@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { SiteShell } from '@/components/site/Shell';
+import RuntimeServices from '@/components/site/RuntimeServices';
 import {
   SITE_DESCRIPTION,
   SITE_KEYWORDS,
@@ -20,7 +21,15 @@ export const metadata: Metadata = {
   applicationName: SITE_NAME,
   keywords: SITE_KEYWORDS,
   authors: [{ name: 'Independent editorial archive' }],
-  alternates: { canonical: '/' },
+  manifest: '/manifest.webmanifest',
+  icons: {
+    icon: [{ url: '/icon.svg', type: 'image/svg+xml' }],
+    apple: [{ url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
+  },
+  alternates: {
+    canonical: '/',
+    languages: { en: '/', es: '/es/' },
+  },
   openGraph: {
     title: SITE_NAME,
     description:
@@ -84,6 +93,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(STRUCTURED_DATA) }}
         />
         <SiteShell>{children}</SiteShell>
+        <RuntimeServices />
       </body>
     </html>
   );

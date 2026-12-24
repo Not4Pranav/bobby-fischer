@@ -1,0 +1,10 @@
+node_modules
+.next
+out
+dist
+.git
+.gitignore
+.DS_Store
+*.tsbuildinfo
+public/data/archive
+public/data/corpus-bundle.json

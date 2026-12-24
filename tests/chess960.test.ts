@@ -10,7 +10,7 @@ describe('Chess960 positions', () => {
       expect(position.backRank).toHaveLength(8);
       const bishops = [position.whiteRooks.length, 0];
       void bishops;
-      const files = position.backRank.split('');
+      const files = position.backRank.toLowerCase().split('');
       expect(files.filter((piece) => piece === 'b').length).toBe(2);
       expect(files.filter((piece) => piece === 'r').length).toBe(2);
       expect(files.filter((piece) => piece === 'k').length).toBe(1);

@@ -43,7 +43,7 @@ describe('opening tree', () => {
   });
 
   it('converts a SAN path into a legal FEN', () => {
-    expect(fenForSanPath(['e4', 'e5', 'Nf3'])).toContain(' w ');
+    expect(fenForSanPath(['e4', 'e5', 'Nf3'])).toContain(' b ');
     expect(fenForSanPath(['e4', 'Qz9'])).toBeNull();
   });
 });
