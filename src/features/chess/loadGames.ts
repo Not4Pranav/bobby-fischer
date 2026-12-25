@@ -109,19 +109,29 @@ interface CorpusBundle {
 }
 
 let bundlePromise: Promise<CorpusBundle | null> | null = null;
+let loadedBundle: CorpusBundle | null = null;
 
 function loadCorpusBundle(): Promise<CorpusBundle | null> {
   if (!bundlePromise) {
     bundlePromise = fetch('/data/corpus-bundle.json')
-      .then(async (response) => (response.ok ? ((await response.json()) as CorpusBundle) : null))
+      .then(async (response) => {
+        if (!response.ok) return null;
+        const bundle = (await response.json()) as CorpusBundle;
+        loadedBundle = bundle;
+        return bundle;
+      })
       .catch(() => null);
   }
   return bundlePromise;
 }
 
+/**
+ * Single-game loads fetch just their own small JSON file. The combined corpus
+ * bundle is only used when it has already been loaded by a bulk view (the
+ * corpus browser), so opening one game no longer downloads every game.
+ */
 async function fetchJson<T>(path: string): Promise<T> {
-  const bundle = await loadCorpusBundle();
-  if (bundle && bundle.files && path in bundle.files) return bundle.files[path] as T;
+  if (loadedBundle && loadedBundle.files && path in loadedBundle.files) return loadedBundle.files[path] as T;
   const response = await fetch(path);
   if (!response.ok) throw new Error(`Could not load ${path} (${response.status})`);
   return (await response.json()) as T;
@@ -432,6 +442,7 @@ export function loadPalma1970(): Promise<ReplayGame[]> {
 export function loadFullCorpus(): Promise<ReplayGame[]> {
   if (!fullCorpusPromise) {
     fullCorpusPromise = (async () => {
+      await loadCorpusBundle();
       const [sixty, byrne, palma, match1972, taimanov, larsen, petrosian] = await Promise.allSettled([
         loadMemorableSixty(),
         loadGameOfTheCentury(),

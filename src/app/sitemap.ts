@@ -33,6 +33,13 @@ const STATIC_ROUTES: Array<{ path: string; priority: number }> = [
   { path: '/record', priority: 0.7 },
 ];
 
+const LANG_ALTERNATES: Record<string, Record<string, string>> = {
+  '/': { en: '/', es: '/es/' },
+  '/es': { en: '/', es: '/es/' },
+  '/world-championship': { en: '/world-championship/', es: '/es/world-championship/' },
+  '/es/world-championship': { en: '/world-championship/', es: '/es/world-championship/' },
+};
+
 function routeUrl(path: string): string {
   if (path === '/') return absoluteUrl('/');
   const withSlash = path.endsWith('/') ? path : `${path}/`;
@@ -41,12 +48,24 @@ function routeUrl(path: string): string {
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const lastModified = new Date();
-  const staticEntries: MetadataRoute.Sitemap = STATIC_ROUTES.map(({ path, priority }) => ({
-    url: routeUrl(path),
-    lastModified,
-    changeFrequency: 'monthly',
-    priority,
-  }));
+  const staticEntries: MetadataRoute.Sitemap = STATIC_ROUTES.map(({ path, priority }) => {
+    const languages = LANG_ALTERNATES[path];
+    return {
+      url: routeUrl(path),
+      lastModified,
+      changeFrequency: 'monthly',
+      priority,
+      ...(languages
+        ? {
+            alternates: {
+              languages: Object.fromEntries(
+                Object.entries(languages).map(([lang, target]) => [lang, routeUrl(target)]),
+              ),
+            },
+          }
+        : {}),
+    };
+  });
 
   const gameEntries: MetadataRoute.Sitemap = GAME_ROUTE_SLUGS.map((slug) => ({
     url: routeUrl(`/games/${slug}`),
