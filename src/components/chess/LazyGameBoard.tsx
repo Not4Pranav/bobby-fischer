@@ -25,21 +25,37 @@ export default function LazyGameBoard({ slug }: { slug: string }) {
   useEffect(() => {
     const node = hostRef.current;
     if (!node) return;
-    if (typeof IntersectionObserver === 'undefined') {
+    let started = false;
+    let observer: IntersectionObserver | null = null;
+    const stop = () => {
+      observer?.disconnect();
+      window.removeEventListener('scroll', onScroll);
+    };
+    const start = () => {
+      if (started) return;
+      started = true;
       setVisible(true);
-      return;
+      stop();
+    };
+    const onScroll = () => {
+      if (window.scrollY > 16) start();
+    };
+    if (typeof IntersectionObserver === 'undefined') {
+      start();
+      return stop;
     }
-    const observer = new IntersectionObserver(
+    // Load when the board is almost fully in view (wide screens) or as soon
+    // as the reader scrolls toward it (narrow screens, where the hero fills
+    // the first viewport). The button below loads it immediately on request.
+    observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting && entry.intersectionRatio >= 0.4)) {
-          setVisible(true);
-          observer.disconnect();
-        }
+        if (entries.some((entry) => entry.isIntersecting && entry.intersectionRatio >= 0.85)) start();
       },
-      { threshold: [0, 0.25, 0.4, 0.75] },
+      { threshold: [0.5, 0.85, 1] },
     );
     observer.observe(node);
-    return () => observer.disconnect();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return stop;
   }, []);
 
   return (
