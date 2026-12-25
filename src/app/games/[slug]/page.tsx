@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import GamePageClient from '@/components/chess/GamePageClient';
-import DocumentaryScroller from '@/components/site/DocumentaryScroller';
+import LazyFilm from '@/components/site/LazyFilm';
 import { FEATURED_GAMES, GAME_ROUTE_SLUGS, featuredGameBySlug } from '@/data/catalog';
 import { filmGameOfTheCentury } from '@/lib/films';
 
@@ -80,7 +80,7 @@ export default async function GamePage({ params }: { params: Promise<{ slug: str
               labels mark what is documented and what is this archive’s interpretation.
             </p>
           </div>
-          <DocumentaryScroller steps={film} label="The Game of the Century film" />
+          <LazyFilm steps={film} label="The Game of the Century film" />
         </section>
       ) : null}
 
