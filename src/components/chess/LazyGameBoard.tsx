@@ -31,24 +31,27 @@ export default function LazyGameBoard({ slug }: { slug: string }) {
     }
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
+        if (entries.some((entry) => entry.isIntersecting && entry.intersectionRatio >= 0.4)) {
           setVisible(true);
           observer.disconnect();
         }
       },
-      { rootMargin: '120px 0px' },
+      { threshold: [0, 0.25, 0.4, 0.75] },
     );
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
 
   return (
-    <div ref={hostRef} style={{ minHeight: 320 }}>
+    <div ref={hostRef} style={{ minHeight: 360 }}>
       {visible ? (
         <GamePageClient slug={slug} />
       ) : (
-        <div className="center-state" role="status">
-          The board loads as you reach this section
+        <div className="center-state" role="status" style={{ gap: 12, padding: '32px 0' }}>
+          <span>The board loads as you reach this section</span>
+          <button type="button" className="control-button" onClick={() => setVisible(true)}>
+            Load the board now
+          </button>
         </div>
       )}
     </div>

@@ -6,7 +6,7 @@ import RematchPostscript from '@/components/chess/RematchPostscript';
 export const metadata = {
   title: 'The Full Corpus',
   description:
-    'Browse all 126 verified games in the archive: the 60 games from My 60 Memorable Games, Byrne–Fischer 1956, the 1970 Palma Interzonal, the three 1971 Candidates matches and the 21 entries of the 1972 World Championship.',
+    'Browse all 126 games in the curated corpus: the 60 games from My 60 Memorable Games, Byrne–Fischer 1956, the 1970 Palma Interzonal, the three 1971 Candidates matches and the 21 entries of the 1972 World Championship.',
 };
 
 export default function CorpusPage() {
@@ -19,7 +19,7 @@ export default function CorpusPage() {
           <p className="page-lede">
             126 games, filterable by year, opponent, colour and outcome. Each record opens in the same
             rules-driven board: replay the moves, branch into variations, and ask Stockfish only when
-            you want a modern assessment.
+            you want a modern assessment. The wider career archive is in the <Link href="/games">career ledger</Link>.
           </p>
         </div>
         <div className="page-aside">

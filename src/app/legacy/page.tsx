@@ -120,7 +120,7 @@ export default function LegacyPage() {
           </div>
           <p className="section-copy">
             The 1975 title defence and the 1992 rematch are different events. The rematch is labelled unofficial
-            and kept outside the 126-game World Championship corpus.
+            and kept outside the 126-game curated corpus.
           </p>
         </div>
         <RematchPostscript />

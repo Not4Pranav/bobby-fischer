@@ -36,7 +36,7 @@ export default function LazyFilm(props: DocumentaryScrollerProps) {
           observer.disconnect();
         }
       },
-      { rootMargin: '400px 0px' },
+      { threshold: 0.08 },
     );
     observer.observe(node);
     return () => observer.disconnect();
