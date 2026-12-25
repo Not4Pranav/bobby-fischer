@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import GamePageClient from '@/components/chess/GamePageClient';
+import LazyGameBoard from '@/components/chess/LazyGameBoard';
 import LazyFilm from '@/components/site/LazyFilm';
 import { FEATURED_GAMES, GAME_ROUTE_SLUGS, featuredGameBySlug } from '@/data/catalog';
 import { filmGameOfTheCentury } from '@/lib/films';
@@ -65,7 +65,7 @@ export default async function GamePage({ params }: { params: Promise<{ slug: str
       </section>
 
       <section className="section">
-        <GamePageClient slug={slug} />
+        <LazyGameBoard slug={slug} />
       </section>
 
       {film.length > 0 ? (
