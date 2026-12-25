@@ -145,10 +145,11 @@ export default function WorldChampionshipPage() {
           label="The 1972 film"
           intro="Scroll or use the arrow keys to move through six chapters. The stage follows the chapter in focus and shows a position from the verified score for each one — Game 2, the forfeit, has no board."
         />
-        <p className="source-line" style={{ marginTop: 18 }}>
-          <Link href="/documents#unscr-757">Documents: UN Security Council Resolution 757 (1992)</Link>
-          <Link href="/es/world-championship">Leer esta película en español</Link>
-        </p>
+            <p className="source-line">
+              <Link href="/ask">Ask the archive about the match</Link>
+              <Link href="/documents#unscr-757">Documents: UN Security Council Resolution 757 (1992)</Link>
+              <Link href="/es/world-championship">Leer esta película en español</Link>
+            </p>
       </section>
 
       <section className="section" id="context">
