@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import ArchiveGameBoard from '@/components/chess/ArchiveGameBoard';
 import CopyCitation from '@/components/chess/CopyCitation';
+import PrintButton from '@/components/site/PrintButton';
 import {
   formatArchiveDateLong,
   outcomeLabelForFischer,
@@ -178,6 +179,7 @@ export default async function ArchiveGamePage({ params }: { params: Promise<{ sl
             </p>
             <div className="workbench-actions">
               <CopyCitation text={citation} />
+              <PrintButton label="Print or save this page" />
             </div>
             <p className="footnote" style={{ marginTop: 12 }}>
               The canonical address is{' '}

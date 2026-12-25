@@ -123,7 +123,7 @@ export async function renderSocialImage(): Promise<ImageResponse> {
           </div>
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             <div style={{ fontFamily: 'Plex Sans', fontSize: 21, color: '#a9a293' }}>
-              An interactive chess archive · 126 verified games · Reykjavík 1972
+              The career archive · Reykjavík 1972 · Documents · Study
             </div>
             <div
               style={{

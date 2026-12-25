@@ -2,6 +2,7 @@ import Link from 'next/link';
 import MatchBrowser from '@/components/chess/MatchBrowser';
 import ScoreProgress from '@/components/chess/ScoreProgress';
 import DocumentaryScroller from '@/components/site/DocumentaryScroller';
+import PrintButton from '@/components/site/PrintButton';
 import { MATCH_1972_SUMMARY } from '@/data/worldChampionship';
 import { build1972Film } from '@/lib/films';
 
@@ -249,6 +250,9 @@ export default function WorldChampionshipPage() {
             match. Annotators’ opinions are marked as interpretation; the score and the result are the
             record.
           </p>
+          <div className="workbench-actions">
+            <PrintButton label="Print or save the 1972 chapter" />
+          </div>
         </div>
       </section>
     </div>
