@@ -40,18 +40,18 @@ export default function LazyGameBoard({ slug }: { slug: string }) {
     const onScroll = () => {
       if (window.scrollY > 16) start();
     };
-    if (typeof IntersectionObserver === 'undefined') {
+    const wideScreen = typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 900px)').matches;
+    if (typeof IntersectionObserver === 'undefined' || wideScreen) {
       start();
       return stop;
     }
-    // Load when the board is almost fully in view (wide screens) or as soon
-    // as the reader scrolls toward it (narrow screens, where the hero fills
-    // the first viewport). The button below loads it immediately on request.
+    // On a phone the hero fills the first viewport, so the board loads as soon
+    // as the reader scrolls toward it. The button below loads it immediately.
     observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting && entry.intersectionRatio >= 0.85)) start();
+        if (entries.some((entry) => entry.isIntersecting && entry.intersectionRatio >= 0.9)) start();
       },
-      { threshold: [0.5, 0.85, 1] },
+      { threshold: [0.25, 0.6, 0.9, 1] },
     );
     observer.observe(node);
     window.addEventListener('scroll', onScroll, { passive: true });
